@@ -26,7 +26,7 @@ Native C Terminal (terminal/stockroom.exe)
 
 ## Quick Start
 
-Use Node.js 22 or newer and pnpm 10 for the web app.
+Use Node.js 22 or newer and pnpm 10.22.0, as pinned in the root `package.json`.
 
 1. **Configure the shared environment** in the repository root. If `.env` already exists, keep it and update any missing settings.
    ```powershell
@@ -42,10 +42,9 @@ Use Node.js 22 or newer and pnpm 10 for the web app.
    - `database/migrations/004_account_permissions.sql`
    - `database/migrations/005_stock_adjustment_requests.sql`
 
-3. **Install dependencies** from the repository root.
+3. **Install dependencies** from the repository root. This installs the Cloudflare Worker and frontend dependencies using their checked-in lockfiles.
    ```powershell
-   pnpm --dir cloudflare install --frozen-lockfile
-   pnpm --dir frontend install --frozen-lockfile
+   pnpm run setup:deps
    ```
 
 4. **Start the local web app** from the repository root.
@@ -58,7 +57,7 @@ Use Node.js 22 or newer and pnpm 10 for the web app.
 
 The local Worker uses the Supabase project in `.env`. Use a development Supabase project to isolate local changes from deployed data. The launcher uses the checked-in WebAssembly build. If you edit the C backend, rebuild it with `cloudflare\wasm\build-wasm.bat`.
 
-For the native Windows app, run `terminal\run-terminal.bat` with GCC available. To rebuild the native app, WebAssembly module, and frontend together, install Clang and LLD as well and run `scripts\build-all.bat`.
+For the native Windows app, run `pnpm run terminal` from the repository root with GCC available. To rebuild the native app, WebAssembly module, and frontend together, install Clang and LLD as well and run `scripts\build-all.bat`.
 
 ---
 

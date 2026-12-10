@@ -1,7 +1,10 @@
 {
   "name": "stockroom",
   "private": true,
+  "packageManager": "pnpm@10.22.0",
   "scripts": {
-    "dev": "node scripts/run-local-dev.mjs"
+    "setup:deps": "pnpm --dir cloudflare install --frozen-lockfile && pnpm --dir frontend install --frozen-lockfile",
+    "dev": "node scripts/run-local-dev.mjs",
+    "terminal": "call terminal\\run-terminal.bat"
   }
 }
