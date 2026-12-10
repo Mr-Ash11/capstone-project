@@ -1,0 +1,13 @@
+name = "stockroom-api-worker"
+main = "worker/index.ts"
+compatibility_date = "2026-01-01"
+
+[vars]
+DEV_TRACE = "0"
+
+# Configure secrets in production via:
+#   wrangler secret put SUPABASE_URL
+#   wrangler secret put SUPABASE_SERVICE_ROLE_KEY
+#   wrangler secret put AUTH_SECRET
+#
+# For local development, copy ../.env.example values into cloudflare/.dev.vars

@@ -1,0 +1,14 @@
+-- ============================================================================
+-- STOCKROOM 2.0 - Optional Sample Seed Data (Products Only)
+-- NOTE: Admin account should be created through First Admin Setup so password
+-- hashing uses the C backend's PBKDF2-HMAC-SHA256 implementation.
+-- ============================================================================
+
+-- Run this ONLY if you want sample products after creating your Admin ('U1')
+-- INSERT INTO products (id, name, category, quantity, price_cents, active) VALUES
+-- ('SKU-1001', 'Wireless Barcode Scanner', 'Hardware', 24, 450000, TRUE),
+-- ('SKU-1002', 'Thermal Receipt Printer', 'Hardware', 3, 1250000, TRUE),
+-- ('SKU-1003', 'A4 Thermal Paper Roll (Pack of 10)', 'Supplies', 60, 85000, TRUE),
+-- ('SKU-1004', 'USB-C Hub 7-in-1', 'Accessories', 4, 220000, TRUE),
+-- ('SKU-1005', 'RFID Inventory Tags (100pc)', 'Supplies', 120, 150000, TRUE)
+-- ON CONFLICT (id) DO NOTHING;

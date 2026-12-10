@@ -1,0 +1,29 @@
+# Dependencies & build artifacts
+node_modules/
+frontend/dist/
+cloudflare/.wrangler/
+terminal/stockroom.exe
+terminal/*.exe
+*.exe
+*.o
+*.obj
+*.a
+*.so
+*.dll
+tests/unit/*.exe
+tests/integration/*.exe
+
+# Environment & secrets
+.env
+.env.local
+.dev.vars
+frontend/.env
+frontend/.env.local
+cloudflare/.dev.vars
+
+# Generated reports or local logs
+*.txt
+!docs/*.txt
+!README.md
+.DS_Store
+Thumbs.db
