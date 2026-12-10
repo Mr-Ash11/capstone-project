@@ -24,6 +24,8 @@
 #include "backend/database/database_types.h"
 
 Result account_list(const AuthSession *actor, UserList *out_users, ExecutionTrace *trace);
+Result account_set_permissions(const AuthSession *actor, const char *target_id,
+                               int64_t requested, ExecutionTrace *trace);
 Result account_rename(const AuthSession *actor, const char *target_id, const char *new_name,
                       ExecutionTrace *trace);
 Result account_invite(const AuthSession *actor, const char *name, const char *identity,

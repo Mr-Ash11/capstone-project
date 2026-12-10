@@ -32,11 +32,13 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I".." ^
   "..\backend\core\products\delete_product.c" ^
   "..\backend\core\inventory\receive_stock.c" ^
   "..\backend\core\inventory\adjust_stock.c" ^
+  "..\backend\core\inventory\adjustment_requests.c" ^
   "..\backend\core\sales\record_sale.c" ^
   "..\backend\core\orders\view_orders.c" ^
   "..\backend\core\stock_history\stock_history.c" ^
   "..\backend\core\stock_history\edit_movement_note.c" ^
   "..\backend\core\reports\reports.c" ^
+  "..\backend\core\accounts\permissions.c" ^
   "..\backend\core\accounts\manage_accounts.c" ^
   "..\backend\database\repository.c" ^
   "..\backend\adapters\platform_native.c" ^
@@ -47,6 +49,7 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Werror -O2 -I".." ^
   "src\auth\auth_ui.c" ^
   "src\products\products_ui.c" ^
   "src\inventory\inventory_ui.c" ^
+  "src\inventory\adjustment_requests_ui.c" ^
   "src\sales\sales_ui.c" ^
   "src\orders\orders_ui.c" ^
   "src\stock_history\stock_history_ui.c" ^

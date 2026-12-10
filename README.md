@@ -26,7 +26,9 @@ Native C Terminal (terminal/stockroom.exe)
 
 ## Quick Start
 
-1. **Configure Environment:**
+Use Node.js 22 or newer and pnpm 10 for the web app.
+
+1. **Configure the shared environment** in the repository root. If `.env` already exists, keep it and update any missing settings.
    ```powershell
    copy .env.example .env
    ```
@@ -37,19 +39,26 @@ Native C Terminal (terminal/stockroom.exe)
    - `database/schema.sql`
    - `database/migrations/002_rpc_transactions.sql`
    - `database/migrations/003_rls_and_realtime.sql`
+   - `database/migrations/004_account_permissions.sql`
+   - `database/migrations/005_stock_adjustment_requests.sql`
 
-3. **Build Everything (`scripts/build-all.bat`):**
-   - Builds Native C Terminal (`terminal/stockroom.exe`)
-   - Compiles C11 Backend to WebAssembly (`cloudflare/wasm/stockroom_core.wasm`)
-   - Builds React Frontend (`frontend/dist`)
-   - Builds & runs C Unit + Integration Tests
+3. **Install dependencies** from the repository root.
+   ```powershell
+   pnpm --dir cloudflare install --frozen-lockfile
+   pnpm --dir frontend install --frozen-lockfile
+   ```
 
-4. **Launch Terminal (One-Click):**
-   Double-click `terminal/run-terminal.bat`.
+4. **Start the local web app** from the repository root.
+   ```powershell
+   pnpm dev
+   ```
+   Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Vite proxies API requests to the local Worker on port 8787. Press Ctrl+C to stop both servers. `npm run dev` also works.
 
-5. **Run Web App Locally (`scripts/run-local-dev.bat`):**
-   - Starts Cloudflare Worker locally on `http://localhost:8787`
-   - Starts Vite React Frontend on `http://localhost:5173`
+   If either port is in use, set `STOCKROOM_FRONTEND_PORT` or `STOCKROOM_WORKER_PORT` before running `pnpm dev`.
+
+The local Worker uses the Supabase project in `.env`. Use a development Supabase project to isolate local changes from deployed data. The launcher uses the checked-in WebAssembly build. If you edit the C backend, rebuild it with `cloudflare\wasm\build-wasm.bat`.
+
+For the native Windows app, run `terminal\run-terminal.bat` with GCC available. To rebuild the native app, WebAssembly module, and frontend together, install Clang and LLD as well and run `scripts\build-all.bat`.
 
 ---
 

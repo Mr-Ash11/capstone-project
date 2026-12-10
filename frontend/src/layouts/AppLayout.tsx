@@ -1,187 +1,115 @@
-import React, { useState } from "react";
-import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { useEffect, useState, type ReactNode } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import {
-  LayoutDashboard,
-  Package,
-  PlusSquare,
-  Boxes,
-  ShoppingCart,
-  ClipboardList,
-  History,
-  BarChart3,
-  Users,
-  Settings,
-  UserCircle,
-  LogOut,
-  Terminal,
-  Menu,
-  X,
-  Radio,
+  BarChart3, Boxes, ClipboardList, History,
+  LayoutDashboard, LogOut, Menu, Package, Plus, Settings, ShoppingCart,
+  Terminal, UserCircle, Users, X,
 } from "lucide-react";
-import { useAuth } from "../hooks/useAuth";
-import {
-  canManageAccounts,
-  canRecordSales,
-  canViewReports,
-} from "../utils/permissions";
-import { Badge } from "../components/Badge";
+import { Brand } from "../components/Brand";
 import { DevTraceDrawer } from "../components/DevTraceDrawer";
+import { useAuth } from "../hooks/useAuth";
 import { isDevTraceEnabled } from "../services/apiClient";
+import { canManageAccounts, canRecordSales, canViewReports, canWriteProducts } from "../utils/permissions";
 
-export function AppLayout({ realtimeActive = false }: { realtimeActive?: boolean }) {
+export function AppLayout({ realtimeActive = false, pendingContent }: { realtimeActive?: boolean; pendingContent?: ReactNode }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [traceOpen, setTraceOpen] = useState(false);
   const devTrace = isDevTraceEnabled();
 
-  const handleLogout = async () => {
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === "Escape") setSidebarOpen(false);
+    }
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [sidebarOpen]);
+
+  const groups = [
+    { label: "Workspace", items: [
+      { to: "/dashboard", label: "Overview", icon: LayoutDashboard },
+      { to: "/products", label: "Products", icon: Package },
+      { to: "/inventory", label: "Stock management", icon: Boxes },
+      { to: "/stock-history", label: "Stock history", icon: History },
+    ] },
+    { label: "Sales & insights", items: [
+      { to: "/sales", label: "Point of sale", icon: ShoppingCart, hidden: !canRecordSales(user) },
+      { to: "/orders", label: "Orders", icon: ClipboardList },
+      { to: "/reports", label: "Reports", icon: BarChart3, hidden: !canViewReports(user) },
+    ] },
+    { label: "Administration", items: [
+      { to: "/accounts", label: "Accounts", icon: Users, hidden: !canManageAccounts(user) },
+      { to: "/profile", label: "Profile", icon: UserCircle },
+      { to: "/settings", label: "Settings", icon: Settings, hidden: !canManageAccounts(user) },
+    ] },
+  ];
+  const pageTitle = groups.flatMap((group) => group.items).find((item) =>
+    pathname === item.to || pathname.startsWith(item.to + "/"),
+  )?.label ?? "Overview";
+  const initials = (user?.name ?? "").trim().split(/\s+/).slice(0, 2).map((name) => name[0]).join("");
+
+  async function handleLogout() {
     await logout();
     navigate("/login");
-  };
-
-  const navItems: Array<{ to: string; label: string; icon: React.ComponentType<{ className?: string }>; show: boolean }> = [
-    { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard, show: true },
-    { to: "/products", label: "Products", icon: Package, show: true },
-    { to: "/products/add", label: "Add Product", icon: PlusSquare, show: true },
-    { to: "/inventory", label: "Stock Management", icon: Boxes, show: true },
-    { to: "/sales", label: "Sales POS", icon: ShoppingCart, show: canRecordSales(user?.role) },
-    { to: "/orders", label: "Orders", icon: ClipboardList, show: true },
-    { to: "/stock-history", label: "Stock History", icon: History, show: true },
-    { to: "/reports", label: "Reports", icon: BarChart3, show: canViewReports(user?.role) },
-    { to: "/accounts", label: "Accounts", icon: Users, show: canManageAccounts(user?.role) },
-    { to: "/profile", label: "Profile", icon: UserCircle, show: true },
-    { to: "/settings", label: "Settings", icon: Settings, show: true },
-  ];
-
-  const roleTone =
-    user?.role === "admin" ? "emerald" : user?.role === "manager" ? "blue" : "amber";
+  }
 
   return (
-    <div className="flex min-h-screen bg-[#0B0F14] text-[#F1F5F9]">
-      {/* Mobile backdrop */}
-      {sidebarOpen && (
-        <div
-          className="fixed inset-0 z-30 bg-black/60 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        />
-      )}
-
-      {/* Sidebar */}
-      <aside
-        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-[#263342] bg-[#101720] transition-transform duration-200 lg:static lg:translate-x-0 ${
-          sidebarOpen ? "translate-x-0" : "-translate-x-full"
-        }`}
-      >
-        <div className="flex h-16 items-center justify-between border-b border-[#263342] px-5">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#36C99A]/15 font-mono text-sm font-bold text-[#36C99A] ring-1 ring-[#36C99A]/30">
-              SR
-            </div>
-            <div>
-              <div className="text-sm font-semibold tracking-tight text-[#F1F5F9]">STOCKROOM</div>
-              <div className="text-[10px] font-medium uppercase tracking-widest text-[#94A3B8]">
-                C11 / WASM Core
-              </div>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="rounded-lg p-1 text-[#94A3B8] lg:hidden"
-          >
-            <X className="h-5 w-5" />
-          </button>
+    <div className="workspace" inert={pendingContent !== undefined}>
+      <a className="skip-link" href="#workspace-content">Skip to content</a>
+      {sidebarOpen && <button type="button" className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setSidebarOpen(false)} />}
+      <aside className={`workspace-sidebar ${sidebarOpen ? "sidebar-open" : ""}`} id="workspace-navigation">
+        <div className="sidebar-brand">
+          <Link to="/dashboard" onClick={() => setSidebarOpen(false)}><Brand /></Link>
+          <button type="button" className="sidebar-close" aria-label="Close navigation" onClick={() => setSidebarOpen(false)}><X size={20} /></button>
         </div>
-
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-4">
-          {navItems
-            .filter((item) => item.show)
-            .map((item) => {
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  end={item.to === "/products"}
-                  onClick={() => setSidebarOpen(false)}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-                      isActive
-                        ? "bg-[#36C99A]/12 text-[#36C99A] ring-1 ring-[#36C99A]/25"
-                        : "text-[#94A3B8] hover:bg-[#151E29] hover:text-[#F1F5F9]"
-                    }`
-                  }
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  <span>{item.label}</span>
+        <nav className="sidebar-nav" aria-label="Main navigation">
+          {groups.map((group) => (
+            <div className="sidebar-group" key={group.label}>
+              <span className="sidebar-label">{group.label}</span>
+              {group.items.filter((item) => !item.hidden).map(({ icon: Icon, to, label }) => (
+                <NavLink key={to} to={to} onClick={() => setSidebarOpen(false)} className="sidebar-link">
+                  <Icon size={17} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{label}</span>
                 </NavLink>
-              );
-            })}
+              ))}
+            </div>
+          ))}
         </nav>
-
-        <div className="border-t border-[#263342] p-4 space-y-3">
-          <div className="rounded-xl border border-[#263342] bg-[#151E29] p-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-xs font-semibold text-[#F1F5F9]">{user?.name}</span>
-              <Badge tone={roleTone}>{user?.role}</Badge>
-            </div>
-            <div className="mt-1 truncate font-mono text-[11px] text-[#94A3B8]">
-              {user?.id} • {user?.identity}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#263342] bg-[#151E29] px-3 py-2 text-xs font-medium text-[#94A3B8] transition hover:border-rose-500/40 hover:text-rose-300"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sign Out
-          </button>
+        <div className="sidebar-account">
+          <Link to="/profile" className="account-link" onClick={() => setSidebarOpen(false)}>
+            <span className="account-avatar" aria-hidden="true">{initials || "S"}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-semibold">{user?.name}</span>
+              <span className="block text-xs capitalize text-muted">{user?.role}</span>
+            </span>
+          </Link>
+          <button type="button" className="account-signout" onClick={handleLogout} aria-label="Sign out" title="Sign out"><LogOut size={17} /></button>
         </div>
       </aside>
 
-      {/* Main Content */}
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-[#263342] bg-[#0B0F14]/90 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(true)}
-              className="rounded-lg border border-[#263342] bg-[#151E29] p-2 text-[#94A3B8] lg:hidden"
-              aria-label="Open navigation"
-            >
-              <Menu className="h-4 w-4" />
-            </button>
-            <div className="flex items-center gap-2 text-xs text-[#94A3B8]">
-              <Radio className={`h-3.5 w-3.5 ${realtimeActive ? "text-[#36C99A]" : "text-[#4B91FF]"}`} />
-              <span>
-                Shared PostgreSQL {realtimeActive ? "• Realtime Live" : "• Sync Active"}
-              </span>
-            </div>
+      <div className="min-w-0">
+        <header className="workspace-topbar">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <button type="button" className="icon-button lg:hidden" aria-expanded={sidebarOpen} aria-controls="workspace-navigation" aria-label="Open navigation" onClick={() => setSidebarOpen(true)}><Menu size={19} /></button>
+              <span className="truncate font-semibold text-ink">{pageTitle}</span>
           </div>
-
           <div className="flex items-center gap-2.5">
-            {devTrace && (
-              <button
-                type="button"
-                onClick={() => setTraceOpen(true)}
-                className="inline-flex items-center gap-2 rounded-xl border border-[#263342] bg-[#151E29] px-3 py-1.5 text-xs font-medium text-[#36C99A] transition hover:border-[#36C99A]/40"
-              >
-                <Terminal className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">C Trace Inspector</span>
-              </button>
+            {realtimeActive && <span className="sync-status"><span aria-hidden="true" /> Live sync enabled</span>}
+            {devTrace && <button type="button" className="icon-button" onClick={() => setTraceOpen(true)} aria-label="Open C Trace Inspector" title="C Trace Inspector"><Terminal size={17} /></button>}
+            {canWriteProducts(user) && pathname !== "/products" && pathname !== "/products/add" && (
+              <Link to="/products/add" className="topbar-add" aria-label="Add product">
+                <Plus size={16} aria-hidden="true" /><span className="hidden sm:inline">Add product</span>
+              </Link>
             )}
           </div>
         </header>
-
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto max-w-7xl">
-            <Outlet />
-          </div>
+        <main id="workspace-content" className="workspace-content" tabIndex={-1}>
+          {pendingContent === undefined ? <Outlet /> : pendingContent}
         </main>
       </div>
-
       {devTrace && <DevTraceDrawer open={traceOpen} onClose={() => setTraceOpen(false)} />}
     </div>
   );

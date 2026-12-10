@@ -41,11 +41,11 @@ All endpoints are served by the C11/WASM router (`backend/api/api_router.c`) beh
 |---|---|---|---|---|
 | `GET` | `/api/products` | Any Auth | `product_list()` | Lists active products (`?search=&category=&low_stock=&sort=`) |
 | `GET` | `/api/products/:id` | Any Auth | `product_find()` | Fetches single active product |
-| `POST` | `/api/products` | Any Auth | `product_add()` | Creates product + optional initial `'receipt'` movement |
-| `PATCH` | `/api/products/:id` | Any Auth | `product_update()` | Updates name, category, and/or unit price |
-| `DELETE` | `/api/products/:id` | Admin, Manager | `product_delete()` | Soft-deletes zero-stock product outside draft orders |
-| `POST` | `/api/inventory/receive` | Any Auth | `inventory_receive_stock()` | Adds positive stock + `'receipt'` movement |
-| `POST` | `/api/inventory/adjust` | Admin, Manager | `inventory_adjust_stock()` | Sets physical count + `'adjustment'` movement |
+| `POST` | `/api/products` | Admin, granted Manager | `product_add()` | Creates product + optional initial `'receipt'` movement |
+| `PATCH` | `/api/products/:id` | Admin, granted Manager | `product_update()` | Updates name, category, and/or unit price |
+| `DELETE` | `/api/products/:id` | Admin | `product_delete()` | Soft-deletes zero-stock product outside draft orders |
+| `POST` | `/api/inventory/receive` | Admin, Manager, granted Staff | `inventory_receive_stock()` | Adds positive stock + `'receipt'` movement |
+| `POST` | `/api/inventory/adjust` | Admin, granted Manager | `inventory_adjust_stock()` | Sets physical count + `'adjustment'` movement |
 
 ---
 
@@ -53,9 +53,9 @@ All endpoints are served by the C11/WASM router (`backend/api/api_router.c`) beh
 
 | Method | Path | Role | C Function | Description |
 |---|---|---|---|---|
-| `POST` | `/api/sales/draft` | Admin, Staff | `sale_create_draft()` | Creates draft order from `items_spec` (`ID:QTY,...`) or `items[]` |
-| `POST` | `/api/sales/:id/complete` | Admin, Staff | `sale_complete()` | Atomically deducts stock & marks order completed |
-| `POST` | `/api/sales/:id/cancel` | Admin, Staff | `sale_cancel()` | Cancels draft order without changing stock |
+| `POST` | `/api/sales/draft` | Admin, Manager, Staff | `sale_create_draft()` | Creates draft order from `items_spec` (`ID:QTY,...`) or `items[]` |
+| `POST` | `/api/sales/:id/complete` | Admin, Manager, Staff | `sale_complete()` | Atomically deducts stock & marks order completed |
+| `POST` | `/api/sales/:id/cancel` | Admin, Manager, Staff | `sale_cancel()` | Cancels draft order without changing stock |
 | `GET` | `/api/orders` | Any Auth | `order_get_all()` | All orders for Admin/Manager; own orders only for Staff |
 | `GET` | `/api/stock-history` | Any Auth | `stock_history_get()` | All movements for Admin/Manager; own only for Staff |
 | `PATCH` | `/api/stock-history/:id/note` | Admin, Manager | `movement_note_update()` | Updates movement note (`1-200` chars) |
@@ -63,5 +63,13 @@ All endpoints are served by the C11/WASM router (`backend/api/api_router.c`) beh
 | `GET` | `/api/reports/export` | Admin, Manager | `report_format_text()` | Downloads formatted plain-text inventory & sales report |
 | `GET` | `/api/accounts` | Admin | `account_list()` | Lists all user accounts |
 | `POST` | `/api/accounts/invite` | Admin | `account_invite()` | Creates invited user & returns 12-char code once |
-| `POST` | `/api/accounts/:id/action` | Admin | `account_action()` | Performs `approve`, `disable`, `enable`, or `unlock` |
+| `POST` | `/api/accounts/:id/action` | Admin | `account_action()` | Performs `approve`, `disable`, `enable`, `unlock`, or `role` |
 | `PATCH` | `/api/accounts/:id/rename` | Admin | `account_rename()` | Updates user display name (`1-80` chars) |
+
+## 4. Role permissions and stock adjustment requests
+
+- `PATCH /api/accounts/:id/permissions` accepts `{"grants": 0}` to clear optional permission grants. The bit values are `1` for manager product editing, `2` for staff stock receipts, and `4` for manager stock adjustment approval. Add the applicable bits together. C rejects grants outside the target role.
+- `POST /api/accounts/:id/action` with `{"action":"role","role":"manager"}` changes an active Staff or Manager account. Role changes clear optional grants. Administrator accounts cannot be reassigned through this action.
+- `GET /api/inventory/adjustment-requests` returns the requester's latest 100 requests, or the latest 100 across the workspace for an authorized reviewer. Pending requests appear first.
+- `POST /api/inventory/adjustment-requests` accepts `product_id`, `quantity` as an integer string, and `note` as the reason.
+- `POST /api/inventory/adjustment-requests/review` accepts `request_id` as a string and `decision` as `approve` or `reject`. Reviewers cannot review their own requests. Approval fails if the request was already reviewed or the stock count changed before approval.

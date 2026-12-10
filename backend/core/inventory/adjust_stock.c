@@ -1,8 +1,9 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: ADJUST STOCK IMPLEMENTATION
  *
  * RESPONSIBILITY:
- * Enforces Admin/Manager RBAC in C, validates counted stock quantity & note,
+ * Checks adjustment authority in C, validates the counted quantity and note,
  * and invokes atomic PostgreSQL adjustment RPC.
  */
 #include "backend/core/inventory/adjust_stock.h"
@@ -26,11 +27,11 @@ Result inventory_adjust_stock(const AuthSession *actor, const char *product_id,
         return result_fail_code(401, "Authentication required.");
     }
 
-    int role_ok = (c_strcmp(actor->role, "admin") == 0 || c_strcmp(actor->role, "manager") == 0);
-    trace_add_validation(trace, "Role (Admin/Manager)", role_ok);
+    int role_ok = account_has_permission(actor, PERM_ADJUST_STOCK);
+    trace_add_validation(trace, "Permission", role_ok);
     if (!role_ok) {
-        trace_finish(trace, 0, "Staff blocked from manual stock adjustment.");
-        return result_fail_code(403, "Only Admin or Manager can delete products or make stock adjustments.");
+        trace_finish(trace, 0, "Stock adjustment approval permission required.");
+        return result_fail_code(403, "Stock adjustment approval permission required.");
     }
 
     int ok_id   = validate_product_id(product_id);

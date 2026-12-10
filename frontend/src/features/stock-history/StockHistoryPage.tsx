@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/RefreshButton";
 import React, { useCallback, useEffect, useState } from "react";
-import { Edit3, RefreshCw } from "lucide-react";
+import { Edit3 } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -16,7 +17,7 @@ import { ErrorState } from "../../components/ErrorState";
 export function StockHistoryPage() {
   const { user } = useAuth();
   const { pushToast } = useToast();
-  const allowNoteEdit = canEditMovementNote(user?.role);
+  const allowNoteEdit = canEditMovementNote(user);
 
   const [movements, setMovements] = useState<StockMovement[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,28 +78,21 @@ export function StockHistoryPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">Stock Movement History</h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Stock Movement History</h1>
+          <p className="mt-1 text-sm text-muted">
             {user?.role === "staff"
               ? "Showing stock movements recorded by your account."
               : "Complete stock ledger across receipts, adjustments, and sales."}
           </p>
         </div>
-        <button
-          type="button"
-          onClick={loadHistory}
-          className="inline-flex items-center gap-2 rounded-xl border border-[#263342] bg-[#151E29] px-3.5 py-2 text-xs font-medium text-[#F1F5F9]"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </button>
+        <RefreshButton onRefresh={loadHistory} />
       </div>
 
-      <div className="grid gap-3 rounded-2xl border border-[#263342] bg-[#151E29] p-4 sm:grid-cols-2">
+      <div className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2">
         <select
           value={typeFilter}
           onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2 text-sm text-[#F1F5F9] outline-none"
+          className="rounded-xl border border-line bg-canvas px-3.5 py-2 text-sm text-ink outline-none"
         >
           <option value="">All Movement Types</option>
           <option value="receipt">Receipt</option>
@@ -109,7 +103,7 @@ export function StockHistoryPage() {
           value={productFilter}
           onChange={(e) => setProductFilter(e.target.value)}
           placeholder="Filter by exact Product ID..."
-          className="rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2 font-mono text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+          className="rounded-xl border border-line bg-canvas px-3.5 py-2 font-mono text-sm text-ink outline-none focus:border-brand"
         />
       </div>
 
@@ -123,10 +117,10 @@ export function StockHistoryPage() {
           description="Stock receipts, adjustments, and completed sales create audit entries here."
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#263342] bg-[#151E29]">
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#263342] bg-[#101720] text-[#94A3B8]">
+              <thead className="border-b border-line bg-surface text-muted">
                 <tr>
                   <th className="px-5 py-3.5 font-medium">ID</th>
                   <th className="px-5 py-3.5 font-medium">Product</th>
@@ -139,11 +133,11 @@ export function StockHistoryPage() {
                   {allowNoteEdit && <th className="px-5 py-3.5 text-right font-medium">Edit</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#263342]">
+              <tbody className="divide-y divide-line">
                 {movements.map((m) => (
-                  <tr key={m.id} className="hover:bg-[#0B0F14]/40">
-                    <td className="px-5 py-3.5 font-mono text-[#94A3B8]">{m.id}</td>
-                    <td className="px-5 py-3.5 font-mono text-[#4B91FF]">{m.product_id}</td>
+                  <tr key={m.id} className="hover:bg-canvas/40">
+                    <td className="px-5 py-3.5 font-mono text-muted">{m.id}</td>
+                    <td className="px-5 py-3.5 font-mono text-accent">{m.product_id}</td>
                     <td className="px-5 py-3.5">
                       <Badge
                         tone={
@@ -155,24 +149,24 @@ export function StockHistoryPage() {
                     </td>
                     <td
                       className={`px-5 py-3.5 font-mono font-semibold ${
-                        m.delta >= 0 ? "text-[#36C99A]" : "text-rose-400"
+                        m.delta >= 0 ? "text-brand" : "text-rose-700"
                       }`}
                     >
                       {m.delta >= 0 ? `+${m.delta}` : m.delta}
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-[#F1F5F9]">{m.after_quantity}</td>
-                    <td className="px-5 py-3.5 font-mono text-[#94A3B8]">
+                    <td className="px-5 py-3.5 font-mono text-ink">{m.after_quantity}</td>
+                    <td className="px-5 py-3.5 font-mono text-muted">
                       {m.user_id}
                       {m.order_id ? ` • ${m.order_id}` : ""}
                     </td>
-                    <td className="px-5 py-3.5 text-[#F1F5F9]">{m.note}</td>
-                    <td className="px-5 py-3.5 text-[#94A3B8]">{formatTimestamp(m.created_at)}</td>
+                    <td className="px-5 py-3.5 text-ink">{m.note}</td>
+                    <td className="px-5 py-3.5 text-muted">{formatTimestamp(m.created_at)}</td>
                     {allowNoteEdit && (
                       <td className="px-5 py-3.5 text-right">
                         <button
                           type="button"
                           onClick={() => openEditModal(m)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#263342] bg-[#0B0F14] px-2.5 py-1.5 text-[11px] text-[#F1F5F9] hover:border-[#4B91FF]/50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px] text-ink hover:border-accent/50"
                         >
                           <Edit3 className="h-3 w-3" />
                           Note
@@ -199,20 +193,20 @@ export function StockHistoryPage() {
             maxLength={200}
             value={noteInput}
             onChange={(e) => setNoteInput(e.target.value)}
-            className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
           />
           <div className="flex justify-end gap-2.5">
             <button
               type="button"
               onClick={() => setEditTarget(null)}
-              className="rounded-xl border border-[#263342] px-4 py-2 text-xs font-medium text-[#94A3B8]"
+              className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-muted"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-[#36C99A] px-4 py-2 text-xs font-semibold text-[#0B0F14] disabled:opacity-50"
+              className="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
             >
               {saving ? "Saving..." : "Update Note"}
             </button>

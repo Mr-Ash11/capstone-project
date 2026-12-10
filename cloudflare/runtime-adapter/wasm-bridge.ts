@@ -104,7 +104,7 @@ export async function executeCBackendViaWasm(
   const inputLen = writeBuffer(exports.memory, inputPtr, inputCap, envelope);
 
   let step = exports.wasm_api_start(inputLen);
-  const baseSupabaseUrl = (env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const supabaseUrl = env.SUPABASE_URL;
 
   let maxDbHops = 12;
   while (step === 1 && maxDbHops-- > 0) {
@@ -115,9 +115,9 @@ export async function executeCBackendViaWasm(
     let dbStatus = 503;
     let dbText = '{"error":"Supabase URL not configured"}';
 
-    if (baseSupabaseUrl && env.SUPABASE_SERVICE_ROLE_KEY) {
+    if (supabaseUrl && env.SUPABASE_SERVICE_ROLE_KEY) {
       try {
-        const dbRes = await fetch(`${baseSupabaseUrl}${dbPath}`, {
+        const dbRes = await fetch(new URL(dbPath, supabaseUrl), {
           method: dbMethod,
           headers: {
             apikey: env.SUPABASE_SERVICE_ROLE_KEY,

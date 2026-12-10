@@ -1,3 +1,4 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: RECEIVE STOCK IMPLEMENTATION
  *
@@ -24,6 +25,10 @@ Result inventory_receive_stock(const AuthSession *actor, const char *product_id,
     if (!actor || !actor->user_id[0]) {
         trace_finish(trace, 0, "Authentication required.");
         return result_fail_code(401, "Authentication required.");
+    }
+    if (!account_has_permission(actor, PERM_RECEIVE_STOCK)) {
+        trace_finish(trace, 0, "Stock receiving permission required.");
+        return result_fail_code(403, "Stock receiving permission required.");
     }
 
     int ok_id   = validate_product_id(product_id);

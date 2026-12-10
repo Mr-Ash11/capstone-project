@@ -1,3 +1,4 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: ADD PRODUCT IMPLEMENTATION
  *
@@ -24,6 +25,10 @@ Result product_add(const AuthSession *actor, const char *id, const char *name,
     if (!actor || !actor->user_id[0]) {
         trace_finish(trace, 0, "Unauthorized request.");
         return result_fail_code(401, "Authentication required.");
+    }
+    if (!account_has_permission(actor, PERM_PRODUCT_WRITE)) {
+        trace_finish(trace, 0, "Product editing permission required.");
+        return result_fail_code(403, "Product editing permission required.");
     }
 
     int ok_id    = validate_product_id(id);

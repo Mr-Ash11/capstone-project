@@ -94,6 +94,32 @@ int main(void)
     call_api("PATCH", "/api/stock-history/M1/note", admin_tok, "{\"note\":\"Verified opening stock\"}", 0);
     assert(g_resp.http_status == 200 && json_get_bool(g_resp.body, "ok", &ok) && ok == 1);
 
+    /* Grants are restricted by role and take effect on the existing session. */
+    const char *receipt = "{\"product_id\":\"P-100\",\"quantity\":\"1\",\"note\":\"Supplier delivery\"}";
+    call_api("POST", "/api/inventory/receive", staff1_tok, receipt, 0);
+    assert(g_resp.http_status == 403);
+    call_api("PATCH", "/api/accounts/U2/permissions", staff1_tok, "{\"grants\":2}", 0);
+    assert(g_resp.http_status == 403);
+    call_api("PATCH", "/api/accounts/U2/permissions", admin_tok, "{\"grants\":4}", 0);
+    assert(g_resp.http_status == 400);
+    call_api("PATCH", "/api/accounts/U2/permissions", admin_tok, "{\"grants\":2}", 0);
+    assert(g_resp.http_status == 200);
+    call_api("POST", "/api/inventory/receive", staff1_tok, receipt, 0);
+    assert(g_resp.http_status == 200);
+    call_api("PATCH", "/api/accounts/U2/permissions", admin_tok, "{\"grants\":0}", 0);
+    assert(g_resp.http_status == 200);
+    call_api("POST", "/api/inventory/receive", staff1_tok, receipt, 0);
+    assert(g_resp.http_status == 403);
+
+    call_api("PATCH", "/api/accounts/U2/permissions", admin_tok, "{\"grants\":2}", 0);
+    assert(g_resp.http_status == 200);
+    call_api("POST", "/api/accounts/U2/action", admin_tok, "{\"action\":\"role\",\"role\":\"manager\"}", 0);
+    assert(g_resp.http_status == 200);
+    call_api("GET", "/api/auth/me", staff1_tok, "", 0);
+    assert(g_resp.http_status == 200);
+    assert(c_strstr(g_resp.body, "\"role\":\"manager\"") != NULL);
+    assert(c_strstr(g_resp.body, "\"permission_grants\":0") != NULL);
+
     /* Reports & TXT Export */
     call_api("GET", "/api/reports/export", admin_tok, "", 0);
     assert(g_resp.http_status == 200 && c_strstr(g_resp.body, "STOCKROOM 2.0") != NULL);

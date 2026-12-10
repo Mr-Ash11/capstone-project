@@ -8,8 +8,8 @@ This guide gives you a repeatable, end-to-end live demonstration script that pro
 ---
 
 ## Pre-Demo Checklist (2 Minutes Before Presenting)
-1. Ensure `.env` (and `cloudflare/.dev.vars` + `frontend/.env`) point to your Supabase project with `DEV_TRACE=1`.
-2. Start the Web stack by double-clicking `scripts\run-local-dev.bat` (starts Worker on `http://localhost:8787` and React UI on `http://localhost:5173`).
+1. Configure the root `.env` for your Supabase project and set `DEV_TRACE=1` and `VITE_DEV_TRACE=1`.
+2. Run `pnpm dev` from the repository root and open `http://127.0.0.1:5173`.
 3. Keep `terminal\run-terminal.bat` ready in a side-by-side window, plus Supabase Table Editor open in a browser tab.
 
 ---
@@ -17,7 +17,7 @@ This guide gives you a repeatable, end-to-end live demonstration script that pro
 ## Part 1: Master 13-Step Live Synchronization Scenario
 
 1. **Log in as Admin (Website):**
-   - Open `http://localhost:5173/login`, enter Admin credentials, click **Sign In**.
+   - Open `http://127.0.0.1:5173/login`, enter Admin credentials, and click **Sign In**.
    - Open the **C Trace Inspector** button in the top-right header to show `authentication/login.c` → `auth_login()` ran in WASM.
 2. **Add a Product through the Website:**
    - Click **Add Product** in the sidebar.

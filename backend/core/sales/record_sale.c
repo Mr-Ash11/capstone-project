@@ -1,3 +1,4 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: RECORD SALE IMPLEMENTATION
  *
@@ -11,7 +12,6 @@
 #include "backend/database/repository.h"
 
 #define INVALID_ITEMS_MSG "Use 1-20 distinct active products with positive quantities within current stock."
-#define MANAGER_BLOCK_MSG "Sales actions are available to Admin and Staff."
 
 static const Product *find_active_in_list(const ProductList *list, const char *id, int *idx_out)
 {
@@ -47,11 +47,11 @@ Result sale_create_draft(const AuthSession *actor, const char *items_spec,
         return result_fail_code(401, "Authentication required.");
     }
 
-    int role_ok = (c_strcmp(actor->role, "manager") != 0);
-    trace_add_validation(trace, "Role (Admin/Staff)", role_ok);
+    int role_ok = account_has_permission(actor, PERM_RECORD_SALE);
+    trace_add_validation(trace, "Sales permission", role_ok);
     if (!role_ok) {
-        trace_finish(trace, 0, "Manager blocked from sales.");
-        return result_fail_code(403, MANAGER_BLOCK_MSG);
+        trace_finish(trace, 0, "Sales permission required.");
+        return result_fail_code(403, "Sales permission required.");
     }
 
     if (!items_spec || !items_spec[0] || c_strlen(items_spec) >= sizeof work) {
@@ -154,11 +154,11 @@ Result sale_complete(const AuthSession *actor, const char *order_id, ExecutionTr
         trace_finish(trace, 0, "Authentication required.");
         return result_fail_code(401, "Authentication required.");
     }
-    int role_ok = (c_strcmp(actor->role, "manager") != 0);
-    trace_add_validation(trace, "Role (Admin/Staff)", role_ok);
+    int role_ok = account_has_permission(actor, PERM_RECORD_SALE);
+    trace_add_validation(trace, "Sales permission", role_ok);
     if (!role_ok) {
         trace_finish(trace, 0, "Manager blocked from completing sales.");
-        return result_fail_code(403, MANAGER_BLOCK_MSG);
+        return result_fail_code(403, "Sales permission required.");
     }
     if (!order_id || !order_id[0]) {
         trace_finish(trace, 0, "Missing order ID.");
@@ -191,11 +191,11 @@ Result sale_cancel(const AuthSession *actor, const char *order_id, ExecutionTrac
         trace_finish(trace, 0, "Authentication required.");
         return result_fail_code(401, "Authentication required.");
     }
-    int role_ok = (c_strcmp(actor->role, "manager") != 0);
-    trace_add_validation(trace, "Role (Admin/Staff)", role_ok);
+    int role_ok = account_has_permission(actor, PERM_RECORD_SALE);
+    trace_add_validation(trace, "Sales permission", role_ok);
     if (!role_ok) {
         trace_finish(trace, 0, "Manager blocked from cancelling sales.");
-        return result_fail_code(403, MANAGER_BLOCK_MSG);
+        return result_fail_code(403, "Sales permission required.");
     }
     if (!order_id || !order_id[0]) {
         trace_finish(trace, 0, "Missing order ID.");

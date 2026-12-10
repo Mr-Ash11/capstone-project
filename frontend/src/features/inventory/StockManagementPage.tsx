@@ -4,14 +4,17 @@ import { apiClient } from "../../services/apiClient";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 import { useRealtimeSync } from "../../hooks/useRealtimeSync";
-import { canAdjustStock } from "../../utils/permissions";
+import { canAdjustStock, canReceiveStock } from "../../utils/permissions";
 import type { Product } from "../../types/stockroom";
 import { Badge } from "../../components/Badge";
+import { StockAdjustmentRequests } from "./StockAdjustmentRequests";
 
 export function StockManagementPage() {
   const { user } = useAuth();
   const { pushToast } = useToast();
-  const allowAdjust = canAdjustStock(user?.role);
+  const allowAdjust = canAdjustStock(user);
+  const allowReceive = canReceiveStock(user);
+  const canChangeStock = allowReceive || allowAdjust;
 
   const [products, setProducts] = useState<Product[]>([]);
   const [selectedId, setSelectedId] = useState("");
@@ -38,7 +41,7 @@ export function StockManagementPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedId) return;
+    if (!selectedId || (mode === "receive" ? !allowReceive : !allowAdjust)) return;
     setBusy(true);
     const endpoint = mode === "receive" ? "/api/inventory/receive" : "/api/inventory/adjust";
     const res = await apiClient.post(endpoint, {
@@ -61,23 +64,23 @@ export function StockManagementPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">Stock Management</h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
-          Receive incoming stock shipments or perform Admin/Manager physical count adjustments.
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Stock Management</h1>
+        <p className="mt-1 text-sm text-muted">
+          View stock levels and record authorized receipts or count adjustments.
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-5">
-        {/* Form */}
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-6 lg:col-span-2">
-          <div className="mb-5 flex gap-2 rounded-xl border border-[#263342] bg-[#0B0F14] p-1">
+      <div className={canChangeStock ? "grid gap-6 lg:grid-cols-5" : ""}>
+        {canChangeStock && (
+        <div className="rounded-2xl border border-line bg-surface p-6 lg:col-span-2">
+          <div className="mb-5 flex gap-2 rounded-xl border border-line bg-canvas p-1">
             <button
               type="button"
               onClick={() => setMode("receive")}
               className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
                 mode === "receive"
-                  ? "bg-[#36C99A] text-[#0B0F14]"
-                  : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                  ? "bg-brand text-white"
+                  : "text-muted hover:text-ink"
               }`}
             >
               <PackagePlus className="h-3.5 w-3.5" />
@@ -89,8 +92,8 @@ export function StockManagementPage() {
                 onClick={() => setMode("adjust")}
                 className={`flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-semibold transition ${
                   mode === "adjust"
-                    ? "bg-[#4B91FF] text-white"
-                    : "text-[#94A3B8] hover:text-[#F1F5F9]"
+                    ? "bg-accent text-white"
+                    : "text-muted hover:text-ink"
                 }`}
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -101,11 +104,11 @@ export function StockManagementPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Product</label>
+              <label className="mb-1.5 block text-xs font-medium text-muted">Product</label>
               <select
                 value={selectedId}
                 onChange={(e) => setSelectedId(e.target.value)}
-                className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+                className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
               >
                 {products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -116,10 +119,10 @@ export function StockManagementPage() {
             </div>
 
             {selectedProduct && (
-              <div className="rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-xs">
-                <div className="flex justify-between text-[#94A3B8]">
+              <div className="rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-xs">
+                <div className="flex justify-between text-muted">
                   <span>Current On-Hand Stock:</span>
-                  <span className="font-mono font-semibold text-[#F1F5F9]">
+                  <span className="font-mono font-semibold text-ink">
                     {selectedProduct.quantity}
                   </span>
                 </div>
@@ -127,7 +130,7 @@ export function StockManagementPage() {
             )}
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
+              <label className="mb-1.5 block text-xs font-medium text-muted">
                 {mode === "receive" ? "Quantity Received (+)" : "New Counted Total (=)"}
               </label>
               <input
@@ -135,12 +138,12 @@ export function StockManagementPage() {
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
                 placeholder={mode === "receive" ? "e.g. 25" : "e.g. 42"}
-                className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 font-mono text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+                className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 font-mono text-sm text-ink outline-none focus:border-brand"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
+              <label className="mb-1.5 block text-xs font-medium text-muted">
                 Movement Note (Optional)
               </label>
               <input
@@ -149,7 +152,7 @@ export function StockManagementPage() {
                 placeholder={
                   mode === "receive" ? "Supplier invoice #..." : "Physical inventory audit"
                 }
-                className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+                className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
               />
             </div>
 
@@ -158,8 +161,8 @@ export function StockManagementPage() {
               disabled={busy || products.length === 0}
               className={`w-full rounded-xl px-4 py-2.5 text-xs font-semibold transition hover:brightness-110 disabled:opacity-50 ${
                 mode === "receive"
-                  ? "bg-[#36C99A] text-[#0B0F14]"
-                  : "bg-[#4B91FF] text-white"
+                  ? "bg-brand text-white"
+                  : "bg-accent text-white"
               }`}
             >
               {busy
@@ -170,15 +173,16 @@ export function StockManagementPage() {
             </button>
           </form>
         </div>
+        )}
 
         {/* Live Stock Table */}
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] lg:col-span-3">
-          <div className="border-b border-[#263342] px-5 py-4">
-            <h2 className="text-sm font-semibold text-[#F1F5F9]">Live Inventory Levels</h2>
+        <div className="rounded-2xl border border-line bg-surface lg:col-span-3">
+          <div className="border-b border-line px-5 py-4">
+            <h2 className="text-sm font-semibold text-ink">Live Inventory Levels</h2>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#263342] text-[#94A3B8]">
+              <thead className="border-b border-line text-muted">
                 <tr>
                   <th className="px-5 py-3 font-medium">ID</th>
                   <th className="px-5 py-3 font-medium">Product</th>
@@ -186,18 +190,18 @@ export function StockManagementPage() {
                   <th className="px-5 py-3 font-medium">Health</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#263342]">
+              <tbody className="divide-y divide-line">
                 {products.map((p) => (
                   <tr
                     key={p.id}
                     onClick={() => setSelectedId(p.id)}
-                    className={`cursor-pointer transition hover:bg-[#0B0F14]/50 ${
-                      p.id === selectedId ? "bg-[#36C99A]/5" : ""
+                    className={`cursor-pointer transition hover:bg-canvas/50 ${
+                      p.id === selectedId ? "bg-brand/5" : ""
                     }`}
                   >
-                    <td className="px-5 py-3 font-mono text-[#4B91FF]">{p.id}</td>
-                    <td className="px-5 py-3 font-medium text-[#F1F5F9]">{p.name}</td>
-                    <td className="px-5 py-3 font-mono font-semibold text-[#F1F5F9]">
+                    <td className="px-5 py-3 font-mono text-accent">{p.id}</td>
+                    <td className="px-5 py-3 font-medium text-ink">{p.name}</td>
+                    <td className="px-5 py-3 font-mono font-semibold text-ink">
                       {p.quantity}
                     </td>
                     <td className="px-5 py-3">
@@ -212,6 +216,7 @@ export function StockManagementPage() {
           </div>
         </div>
       </div>
+      <StockAdjustmentRequests products={products} onStockChanged={loadProducts} />
     </div>
   );
 }

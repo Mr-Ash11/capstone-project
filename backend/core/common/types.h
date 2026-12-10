@@ -39,6 +39,7 @@ typedef struct {
     char recovery_token_hash[80];
     int64_t recovery_expires_at;
     int  token_version;
+    unsigned permission_grants; /* Optional grants within the account's current role. */
     int64_t created_at;
     int64_t updated_at;
 } User;
@@ -89,6 +90,7 @@ typedef struct {
     char identity[116];
     char role[16];
     int  token_version;
+    unsigned permission_grants;
     int64_t issued_at;
     int64_t expires_at;
 } AuthSession;

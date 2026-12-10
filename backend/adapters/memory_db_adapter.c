@@ -77,6 +77,7 @@ static void write_user_json(JsonWriter *w, const User *u)
     jw_kv_str(w, "recovery_token_hash", u->recovery_token_hash);
     jw_kv_i64(w, "recovery_expires_at", u->recovery_expires_at);
     jw_kv_i64(w, "token_version", u->token_version);
+    jw_kv_i64(w, "permission_grants", u->permission_grants);
     jw_kv_i64(w, "created_at", u->created_at);
     jw_kv_i64(w, "updated_at", u->updated_at);
     jw_obj_end(w);
@@ -186,7 +187,13 @@ int memory_db_transport(const char *method,
             int idx = find_user(mdb, filter);
             if (idx < 0) { *http_status_out = 404; return 0; }
             User *u = &mdb->users[idx];
-            char tmp[256];
+            char tmp[256], role_filter[16], status_filter[16];
+            if ((extract_eq_param(path, "role", role_filter, sizeof role_filter) && c_strcmp(u->role, role_filter) != 0) ||
+                (extract_eq_param(path, "status", status_filter, sizeof status_filter) && c_strcmp(u->status, status_filter) != 0)) {
+                c_strcpy(resp_out, resp_cap, "[]");
+                *http_status_out = 200;
+                return 1;
+            }
             int64_t iv = 0;
             if (json_get_string(body, "name", tmp, sizeof tmp) && tmp[0]) c_strcpy(u->name, sizeof u->name, tmp);
             if (json_get_string(body, "role", tmp, sizeof tmp) && tmp[0]) c_strcpy(u->role, sizeof u->role, tmp);
@@ -198,6 +205,7 @@ int memory_db_transport(const char *method,
             if (json_get_i64(body, "lock_until", &iv)) u->lock_until = iv;
             if (json_get_i64(body, "recovery_expires_at", &iv)) u->recovery_expires_at = iv;
             if (json_get_i64(body, "token_version", &iv)) u->token_version = (int)iv;
+            if (json_get_i64(body, "permission_grants", &iv)) u->permission_grants = (unsigned)iv;
             if (json_get_i64(body, "updated_at", &iv)) u->updated_at = iv;
             jw_arr_begin(&w);
             write_user_json(&w, u);

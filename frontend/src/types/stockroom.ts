@@ -31,6 +31,8 @@ export interface UserAccount {
   name: string;
   identity: string;
   role: Role;
+  permissions?: number;
+  permission_grants?: number;
   status: AccountStatus;
   question: number;
   password_fails: number;

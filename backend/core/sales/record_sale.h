@@ -4,7 +4,7 @@
  * RESPONSIBILITY:
  * Manages the sales order lifecycle (draft creation with multi-item
  * validation, atomic sale completion with stock deduction, and draft cancellation).
- * Blocks Manager role per RBAC specification.
+ * Enforces sales permission and order ownership.
  *
  * MAIN FUNCTIONS:
  * sale_create_draft(), sale_complete(), sale_cancel()

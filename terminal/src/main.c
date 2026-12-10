@@ -12,6 +12,7 @@
 #include "backend/adapters/db_adapter.h"
 #include "backend/adapters/env_config.h"
 #include "backend/adapters/winhttp_supabase.h"
+#include "backend/core/accounts/permissions.h"
 #include "backend/core/authentication/first_admin.h"
 #include "backend/database/repository.h"
 #include "terminal/src/common/input.h"
@@ -19,6 +20,7 @@
 #include "terminal/src/auth/auth_ui.h"
 #include "terminal/src/products/products_ui.h"
 #include "terminal/src/inventory/inventory_ui.h"
+#include "terminal/src/inventory/adjustment_requests_ui.h"
 #include "terminal/src/sales/sales_ui.h"
 #include "terminal/src/orders/orders_ui.h"
 #include "terminal/src/stock_history/stock_history_ui.h"
@@ -31,7 +33,8 @@ static void refresh_session_from_db(AuthSession *actor, int *still_active)
     int found = 0;
     *still_active = 1;
     if (!repo_user_find_by_id(actor->user_id, &live, &found)) {
-        puts("[WARNING] Could not refresh user status from Supabase.");
+        puts("[WARNING] Could not verify account access with Supabase.");
+        *still_active = 0;
         return;
     }
     if (!found || strcmp(live.status, "active") != 0 || live.token_version != actor->token_version) {
@@ -40,6 +43,7 @@ static void refresh_session_from_db(AuthSession *actor, int *still_active)
     }
     c_strcpy(actor->name, sizeof actor->name, live.name);
     c_strcpy(actor->role, sizeof actor->role, live.role);
+    actor->permission_grants = live.permission_grants;
 }
 
 static void user_menu(AuthSession *actor, int dev_trace)
@@ -52,34 +56,31 @@ static void user_menu(AuthSession *actor, int dev_trace)
             return;
         }
 
-        int is_staff = (strcmp(actor->role, "staff") == 0);
-        int is_admin = (strcmp(actor->role, "admin") == 0);
 
         printf("\n--- %s MENU (%s | %s) [Shared PostgreSQL] ---\n",
                actor->name, actor->role, actor->user_id);
         puts(" 1) View products (live refresh)");
-        puts(" 2) Add product");
-        puts(" 3) Edit product");
-        puts(" 4) Receive stock");
+        if (account_has_permission(actor, PERM_PRODUCT_WRITE)) puts(" 2) Add product");
+        if (account_has_permission(actor, PERM_PRODUCT_WRITE)) puts(" 3) Edit product");
+        if (account_has_permission(actor, PERM_RECEIVE_STOCK)) puts(" 4) Receive stock");
         puts(" 5) Record sale");
         puts(" 6) View orders");
         puts(" 7) Stock movement history");
-        puts(" 8) Reports");
+        if (account_has_permission(actor, PERM_VIEW_REPORTS)) puts(" 8) Reports");
         puts(" 9) Logout");
-        if (!is_staff) {
-            puts("10) Adjust stock count");
-            puts("11) Delete zero-stock product");
-        }
-        if (is_admin) {
-            puts("12) Manage accounts (approve/disable/enable/unlock/invite/rename)");
+        if (account_has_permission(actor, PERM_ADJUST_STOCK)) puts("10) Adjust stock count");
+        if (account_has_permission(actor, PERM_DELETE_PRODUCT)) puts("11) Delete zero-stock product");
+        if (account_has_permission(actor, PERM_MANAGE_ACCOUNTS)) {
+            puts("12) Manage accounts (approve/disable/enable/unlock/invite/rename/permissions)");
         }
         puts("13) Change password");
-        if (!is_staff) {
+        if (account_has_permission(actor, PERM_EDIT_MOVEMENT_NOTE)) {
             puts("14) Edit movement note");
         }
         puts("15) Demo / Debug Menu (source code map & execution trace)");
+        puts("16) Stock adjustment requests");
 
-        int choice = ask_number("Choice: ", 1, 15);
+        int choice = ask_number("Choice: ", 1, 16);
         if (terminal_input_ended || choice == 9) return;
 
         switch (choice) {
@@ -91,12 +92,13 @@ static void user_menu(AuthSession *actor, int dev_trace)
         case 6:  terminal_view_orders_screen(actor, dev_trace); break;
         case 7:  terminal_stock_history_screen(actor, dev_trace); break;
         case 8:  terminal_report_screen(actor, dev_trace); break;
-        case 10: if (!is_staff) terminal_adjust_stock_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
-        case 11: if (!is_staff) terminal_delete_product_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
-        case 12: if (is_admin) terminal_manage_accounts_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
+        case 10: if (account_has_permission(actor, PERM_ADJUST_STOCK)) terminal_adjust_stock_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
+        case 11: if (account_has_permission(actor, PERM_DELETE_PRODUCT)) terminal_delete_product_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
+        case 12: if (account_has_permission(actor, PERM_MANAGE_ACCOUNTS)) terminal_manage_accounts_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
         case 13: if (terminal_change_password_screen(actor, dev_trace)) return; break;
-        case 14: if (!is_staff) terminal_edit_movement_note_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
+        case 14: if (account_has_permission(actor, PERM_EDIT_MOVEMENT_NOTE)) terminal_edit_movement_note_screen(actor, dev_trace); else puts("Invalid menu choice for your role."); break;
         case 15: demo_debug_menu(); break;
+        case 16: terminal_adjustment_requests_screen(actor, dev_trace); break;
         default: puts("Invalid menu choice."); break;
         }
     }

@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useId, useRef } from "react";
 import { X } from "lucide-react";
 
 interface ModalProps {
@@ -10,40 +10,41 @@ interface ModalProps {
 }
 
 export function Modal({ open, title, subtitle, onClose, children }: ModalProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const subtitleId = useId();
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
-
-  if (!open) return null;
+    const element = dialog.current;
+    if (!open || !element) return;
+    element.showModal();
+    return () => element.close();
+  }, [open]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-      <div
-        className="w-full max-w-lg rounded-2xl border border-[#263342] bg-[#151E29] shadow-2xl"
-        role="dialog"
-        aria-modal="true"
-      >
-        <div className="flex items-start justify-between border-b border-[#263342] px-6 py-4">
+    <dialog
+      ref={dialog}
+      aria-labelledby={titleId}
+      aria-describedby={subtitle ? subtitleId : undefined}
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg rounded-2xl border border-line bg-surface text-ink backdrop:bg-[#1d2c35]/55"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+    >
+      {open && <>
+        <div className="flex items-start justify-between border-b border-line px-6 py-4">
           <div>
-            <h3 className="text-base font-semibold text-[#F1F5F9]">{title}</h3>
-            {subtitle && <p className="mt-0.5 text-xs text-[#94A3B8]">{subtitle}</p>}
+            <h3 id={titleId} className="text-base font-semibold text-ink">{title}</h3>
+            {subtitle && <p id={subtitleId} className="mt-0.5 text-xs text-muted">{subtitle}</p>}
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-[#94A3B8] transition hover:bg-[#263342] hover:text-[#F1F5F9]"
+            className="rounded-lg p-1.5 text-muted transition hover:bg-line hover:text-ink"
             aria-label="Close modal"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
         <div className="p-6">{children}</div>
-      </div>
-    </div>
+      </>}
+    </dialog>
   );
 }

@@ -195,6 +195,8 @@ static void parse_user_obj(const char *obj, User *u)
     json_get_i64(obj, "recovery_expires_at", &u->recovery_expires_at);
     if (json_get_i64(obj, "token_version", &v)) u->token_version = (int)v;
     else u->token_version = 1;
+    u->permission_grants = 0;
+    if (json_get_i64(obj, "permission_grants", &v) && v >= 0 && v <= 7) u->permission_grants = (unsigned)v;
     json_get_i64(obj, "created_at", &u->created_at);
     json_get_i64(obj, "updated_at", &u->updated_at);
 }
@@ -464,6 +466,96 @@ int repo_user_update_account_fields(const char *user_id, const char *name, const
     jw_obj_end(&w);
 
     return db_adapter_request("PATCH", g_path_buf, g_body_buf, &http_status, g_resp_buf, sizeof g_resp_buf);
+}
+
+int repo_user_set_access(const char *user_id, const char *expected_role, const char *new_role,
+                         unsigned grants, int64_t now, int *matched_out)
+{
+    JsonWriter w;
+    int status;
+    char enc[128], role[48], obj[128];
+    *matched_out = 0;
+    url_encode(user_id, enc, sizeof enc);
+    url_encode(expected_role, role, sizeof role);
+    c_snprintf(g_path_buf, sizeof g_path_buf,
+               "/rest/v1/users?id=eq.%s&role=eq.%s&status=eq.active&select=id", enc, role);
+    jw_init(&w, g_body_buf, sizeof g_body_buf);
+    jw_obj_begin(&w);
+    if (new_role) jw_kv_str(&w, "role", new_role);
+    jw_kv_i64(&w, "permission_grants", grants);
+    jw_kv_i64(&w, "updated_at", now);
+    jw_obj_end(&w);
+    if (!db_adapter_request("PATCH", g_path_buf, g_body_buf, &status, g_resp_buf, sizeof g_resp_buf)) return 0;
+    *matched_out = extract_first_array_object(g_resp_buf, obj, sizeof obj);
+    return 1;
+}
+
+int repo_adjustment_requests(const char *requester, StockAdjustmentRequestList *out)
+{
+    int status;
+    char encoded[96], filter[144] = "", obj[1200];
+    const char *item;
+    size_t cursor = 0, len;
+    out->count = 0;
+    if (requester) {
+        url_encode(requester, encoded, sizeof encoded);
+        c_snprintf(filter, sizeof filter, "requested_by=eq.%s&", encoded);
+    }
+    c_snprintf(g_path_buf, sizeof g_path_buf,
+               "/rest/v1/stock_adjustment_requests?%sselect=*&order=reviewed_at.desc.nullsfirst,created_at.desc,id.desc&limit=%d",
+               filter, MAX_ADJUSTMENT_REQUESTS);
+    if (!db_adapter_request("GET", g_path_buf, "", &status, g_resp_buf, sizeof g_resp_buf)) return 0;
+    while (out->count < MAX_ADJUSTMENT_REQUESTS && json_array_next(g_resp_buf, &cursor, &item, &len)) {
+        if (len >= sizeof obj) return 0;
+        c_memcpy(obj, item, len);
+        obj[len] = 0;
+        StockAdjustmentRequest *row = &out->items[out->count++];
+        c_memset(row, 0, sizeof *row);
+        json_get_i64(obj, "id", &row->id);
+        json_get_string(obj, "product_id", row->product_id, sizeof row->product_id);
+        json_get_string(obj, "requested_by", row->requested_by, sizeof row->requested_by);
+        json_get_string(obj, "reviewed_by", row->reviewed_by, sizeof row->reviewed_by);
+        json_get_string(obj, "status", row->status, sizeof row->status);
+        json_get_string(obj, "note", row->note, sizeof row->note);
+        json_get_i64(obj, "expected_quantity", &row->expected_quantity);
+        json_get_i64(obj, "counted_quantity", &row->counted_quantity);
+        json_get_i64(obj, "created_at", &row->created_at);
+        json_get_i64(obj, "reviewed_at", &row->reviewed_at);
+    }
+    return 1;
+}
+
+int repo_adjustment_request_create(const StockAdjustmentRequest *request, int *status)
+{
+    JsonWriter w;
+    jw_init(&w, g_body_buf, sizeof g_body_buf);
+    jw_obj_begin(&w);
+    jw_kv_str(&w, "product_id", request->product_id);
+    jw_kv_str(&w, "requested_by", request->requested_by);
+    jw_kv_i64(&w, "expected_quantity", request->expected_quantity);
+    jw_kv_i64(&w, "counted_quantity", request->counted_quantity);
+    jw_kv_str(&w, "note", request->note);
+    jw_kv_i64(&w, "created_at", request->created_at);
+    jw_obj_end(&w);
+    return db_adapter_request("POST", "/rest/v1/stock_adjustment_requests", g_body_buf,
+                              status, g_resp_buf, sizeof g_resp_buf);
+}
+
+int repo_adjustment_request_review(int64_t id, const char *reviewer, int approve,
+                                   int64_t now, DbRpcOutcome *out)
+{
+    JsonWriter w;
+    int status;
+    jw_init(&w, g_body_buf, sizeof g_body_buf);
+    jw_obj_begin(&w);
+    jw_kv_i64(&w, "p_request_id", id);
+    jw_kv_str(&w, "p_reviewer_id", reviewer);
+    jw_kv_bool(&w, "p_approve", approve);
+    jw_kv_i64(&w, "p_now", now);
+    jw_obj_end(&w);
+    if (!db_adapter_request("POST", "/rest/v1/rpc/rpc_review_stock_adjustment", g_body_buf,
+                            &status, g_resp_buf, sizeof g_resp_buf)) return 0;
+    return parse_rpc_outcome(g_resp_buf, out);
 }
 
 int repo_invitation_create(const char *name, const char *identity, const char *code_hash,

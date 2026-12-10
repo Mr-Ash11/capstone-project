@@ -163,8 +163,8 @@ This document maps **every single feature** across the Website, REST API, C/WASM
 - **Main C Function:** `product_delete()`
 - **Repository Function:** `repo_product_delete()` (`rpc_delete_product`)
 - **SQL Tables Affected:** `products`, `orders`, `order_items`
-- **Validation Rules:** Role must be `admin` or `manager`; product must be active, have `quantity == 0`, and have zero `draft` order references. Performs soft-delete (`active = FALSE`).
-- **Permissions:** `admin`, `manager` ONLY (`staff` receives `403`).
+- **Validation Rules:** Role must be Admin; product must be active, have `quantity == 0`, and have zero `draft` order references. Performs soft-delete (`active = FALSE`).
+- **Permissions:** Admin.
 - **Tests:** `tests/unit/test_business_logic.c`, `tests/integration/test_api_flows.c`
 
 ---
@@ -193,8 +193,8 @@ This document maps **every single feature** across the Website, REST API, C/WASM
 - **Main C Function:** `inventory_adjust_stock()`
 - **Repository Function:** `repo_stock_adjust()` (`rpc_adjust_stock`)
 - **SQL Tables Affected:** `products`, `stock_movements`
-- **Validation Rules:** Role must be `admin` or `manager`; counted quantity `0..MAX_QUANTITY`, value `<= MAX_PRODUCT_VALUE`, optional note `1-200` chars (default `"Stock count correction"`). Records `'adjustment'` movement if `delta != 0`.
-- **Permissions:** `admin`, `manager` ONLY (`staff` receives `403`).
+- **Validation Rules:** C checks stock adjustment authority; counted quantity `0..MAX_QUANTITY`, value `<= MAX_PRODUCT_VALUE`, optional note `1-200` chars (default `"Stock count correction"`). Records `'adjustment'` movement if `delta != 0`.
+- **Permissions:** Admin and managers granted stock adjustment authority.
 - **Tests:** `tests/unit/test_business_logic.c`, `tests/integration/test_api_flows.c`
 
 ---
@@ -208,8 +208,8 @@ This document maps **every single feature** across the Website, REST API, C/WASM
 - **Main C Functions:** `sale_create_draft()`, `sale_complete()`, `sale_cancel()`
 - **Repository Functions:** `repo_order_create_draft()`, `repo_order_complete()`, `repo_order_cancel()` (`rpc_create_draft_order`, `rpc_complete_sale`, `rpc_cancel_sale`)
 - **SQL Tables Affected:** `orders`, `order_items`, `products`, `stock_movements`
-- **Validation Rules:** Role cannot be `manager`. Draft accepts 1-20 distinct active products, positive quantities within current stock, total `<= MAX_ORDER_TOTAL`. Completion locks order & all line products `FOR UPDATE`, verifies stock for ALL items before deducting any, inserts `'sale'` movements, and sets `status = 'completed'`.
-- **Permissions:** `admin`, `staff` ONLY (`manager` receives `403`).
+- **Validation Rules:** C checks sales permission. Draft accepts 1-20 distinct active products, positive quantities within current stock, total `<= MAX_ORDER_TOTAL`. Completion locks order & all line products `FOR UPDATE`, verifies stock for ALL items before deducting any, inserts `'sale'` movements, and sets `status = 'completed'`.
+- **Permissions:** Admin, Manager, and Staff. Staff can process only their own drafts.
 - **Tests:** `tests/unit/test_business_logic.c`, `tests/integration/test_api_flows.c`
 
 ---

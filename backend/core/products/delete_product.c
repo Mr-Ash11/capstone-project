@@ -1,8 +1,9 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: DELETE PRODUCT IMPLEMENTATION
  *
  * RESPONSIBILITY:
- * Enforces Admin/Manager RBAC in C and invokes atomic PostgreSQL RPC
+ * Enforces administrator permission in C and invokes the atomic PostgreSQL RPC
  * to verify zero stock + no draft order usage before soft deletion.
  */
 #include "backend/core/products/delete_product.h"
@@ -21,11 +22,11 @@ Result product_delete(const AuthSession *actor, const char *id, ExecutionTrace *
         return result_fail_code(401, "Authentication required.");
     }
 
-    int role_ok = (c_strcmp(actor->role, "admin") == 0 || c_strcmp(actor->role, "manager") == 0);
-    trace_add_validation(trace, "Role (Admin/Manager)", role_ok);
+    int role_ok = account_has_permission(actor, PERM_DELETE_PRODUCT);
+    trace_add_validation(trace, "Permission", role_ok);
     if (!role_ok) {
-        trace_finish(trace, 0, "Staff blocked from deleting products.");
-        return result_fail_code(403, "Only Admin or Manager can delete products or make stock adjustments.");
+        trace_finish(trace, 0, "Only an administrator can delete products.");
+        return result_fail_code(403, "Only an administrator can delete products.");
     }
 
     if (!id || !id[0]) {

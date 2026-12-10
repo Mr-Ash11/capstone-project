@@ -2,6 +2,7 @@
 #include "terminal/src/common/input.h"
 #include "terminal/src/common/demo_debug_ui.h"
 #include "backend/core/accounts/manage_accounts.h"
+#include "backend/core/accounts/permissions.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -29,7 +30,28 @@ void terminal_manage_accounts_screen(const AuthSession *actor, int dev_trace)
     }
     demo_record_trace(&trace);
 
-    if (!ask_line("\nAction (approve/disable/enable/unlock/invite/rename): ", action, sizeof action)) {
+    if (!ask_line("\nAction (approve/disable/enable/unlock/invite/rename/role/permissions): ", action, sizeof action)) {
+        return;
+    }
+
+    if (strcmp(action, "permissions") == 0) {
+        if (!ask_line("Account ID: ", id, sizeof id)) return;
+        const User *target = NULL;
+        for (int i = 0; i < g_term_users.count; ++i) {
+            if (strcmp(g_term_users.items[i].id, id) == 0) target = &g_term_users.items[i];
+        }
+        if (!target) { puts("Account not found."); return; }
+        unsigned allowed = account_grantable_permissions(target->role);
+        if (!allowed) { puts("This role has no optional grants."); return; }
+        unsigned grants = 0;
+        if ((allowed & PERM_PRODUCT_WRITE) && ask_number("Allow adding and editing products? (0=no, 1=yes): ", 0, 1)) grants |= PERM_PRODUCT_WRITE;
+        if ((allowed & PERM_RECEIVE_STOCK) && ask_number("Allow stock receipts? (0=no, 1=yes): ", 0, 1)) grants |= PERM_RECEIVE_STOCK;
+        if ((allowed & PERM_ADJUST_STOCK) && ask_number("Allow stock adjustments? (0=no, 1=yes): ", 0, 1)) grants |= PERM_ADJUST_STOCK;
+        if (terminal_input_ended) return;
+        trace_init(&trace, dev_trace, "TERMINAL account_set_permissions");
+        r = account_set_permissions(actor, id, grants, &trace);
+        puts(r.message);
+        demo_record_trace(&trace);
         return;
     }
 
@@ -61,7 +83,7 @@ void terminal_manage_accounts_screen(const AuthSession *actor, int dev_trace)
 
     if (!ask_line("Target account ID: ", id, sizeof id)) return;
     role[0] = 0;
-    if (strcmp(action, "approve") == 0 &&
+    if ((strcmp(action, "approve") == 0 || strcmp(action, "role") == 0) &&
         !ask_line("Assign role (manager/staff): ", role, sizeof role)) return;
 
     trace_init(&trace, dev_trace, "TERMINAL account_action");

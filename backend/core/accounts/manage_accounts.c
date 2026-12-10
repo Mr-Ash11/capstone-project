@@ -6,6 +6,7 @@
  * transition rules (pending->active, disable, enable with security answer, unlock).
  */
 #include "backend/core/accounts/manage_accounts.h"
+#include "backend/core/accounts/permissions.h"
 #include "backend/core/validation/validate.h"
 #include "backend/core/common/hash.h"
 #include "backend/database/repository.h"
@@ -14,7 +15,53 @@
 
 static int is_admin_session(const AuthSession *actor)
 {
-    return actor && actor->user_id[0] && c_strcmp(actor->role, "admin") == 0;
+    return account_has_permission(actor, PERM_MANAGE_ACCOUNTS);
+}
+
+Result account_set_permissions(const AuthSession *actor, const char *target_id,
+                               int64_t requested, ExecutionTrace *trace)
+{
+    User target;
+    int found = 0, matched = 0;
+    trace_set_meta(trace, "accounts/manage_accounts.c", "account_set_permissions()",
+                   "repo_user_set_access()", "users");
+
+    if (!actor || !actor->user_id[0]) {
+        trace_finish(trace, 0, "Authentication required.");
+        return result_fail_code(401, "Authentication required.");
+    }
+    if (!is_admin_session(actor)) {
+        trace_finish(trace, 0, ADMIN_ONLY_MSG);
+        return result_fail_code(403, ADMIN_ONLY_MSG);
+    }
+    if (!target_id || !target_id[0] || requested < 0 || requested > 7) {
+        trace_finish(trace, 0, "Invalid permission selection.");
+        return result_fail("Select valid account permissions.");
+    }
+    if (!repo_user_find_by_id(target_id, &target, &found)) {
+        trace_finish(trace, 0, "Account lookup failed.");
+        return result_fail_code(503, "Database connection failed.");
+    }
+    if (!found) {
+        trace_finish(trace, 0, "Account not found.");
+        return result_fail_code(404, "Account not found.");
+    }
+    const unsigned allowed = account_grantable_permissions(target.role);
+    if (c_strcmp(target.status, "active") != 0 || !allowed || ((unsigned)requested & ~allowed)) {
+        trace_finish(trace, 0, "Grant is outside the target role.");
+        return result_fail("Those permissions are available only for eligible active accounts.");
+    }
+    if (!repo_user_set_access(target.id, target.role, NULL, (unsigned)requested,
+                              platform_now_unix(), &matched)) {
+        trace_finish(trace, 0, "Permission update failed.");
+        return result_fail_code(503, "Could not save account permissions.");
+    }
+    if (!matched) {
+        trace_finish(trace, 0, "Account role changed.");
+        return result_fail_code(409, "The account changed. Refresh and try again.");
+    }
+    trace_finish(trace, 1, "Account permissions updated.");
+    return result_ok("Account permissions updated.");
 }
 
 Result account_list(const AuthSession *actor, UserList *out_users, ExecutionTrace *trace)
@@ -188,6 +235,29 @@ Result account_action(const AuthSession *actor, const char *action, const char *
     if (!found) {
         trace_finish(trace, 0, "Account not found.");
         return result_fail_code(404, "Account not found.");
+    }
+
+    if (c_strcmp(action, "role") == 0) {
+        int matched = 0;
+        if (c_strcmp(user.status, "active") != 0 || !validate_staff_or_manager_role(user.role) ||
+            !validate_staff_or_manager_role(assign_role)) {
+            trace_finish(trace, 0, "Role reassignments require an active Manager or Staff account.");
+            return result_fail("Only active Manager and Staff accounts can change roles.");
+        }
+        if (c_strcmp(user.role, assign_role) == 0) {
+            trace_finish(trace, 1, "Account already has this role.");
+            return result_ok("Account already has this role.");
+        }
+        if (!repo_user_set_access(user.id, user.role, assign_role, 0, now, &matched)) {
+            trace_finish(trace, 0, "Account role update failed.");
+            return result_fail_code(503, "Could not change account role.");
+        }
+        if (!matched) {
+            trace_finish(trace, 0, "Account role changed.");
+            return result_fail_code(409, "The account changed. Refresh and try again.");
+        }
+        trace_finish(trace, 1, "Role changed and optional grants reset.");
+        return result_ok("Account role updated. Optional grants were reset.");
     }
 
     const char *new_role = "";

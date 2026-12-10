@@ -1,5 +1,6 @@
+import { AuthLayout } from "../../layouts/AuthLayout";
 import React, { useEffect, useState } from "react";
-import { ShieldCheck, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -47,102 +48,93 @@ export function FirstAdminSetupPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0B0F14] p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-[#263342] bg-[#151E29] p-8 shadow-2xl">
-        <div className="mb-6 flex items-center gap-3">
-          <div className="rounded-xl bg-[#36C99A]/15 p-3 text-[#36C99A]">
-            <ShieldCheck className="h-6 w-6" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold text-[#F1F5F9]">Initial Administrator Setup</h1>
-            <p className="text-xs text-[#94A3B8]">
-              No Admin exists in PostgreSQL yet. Create the root Administrator account.
-            </p>
-          </div>
-        </div>
+    <AuthLayout>
+      <header className="mb-7">
+        <h1>Set up Stockroom</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted">Create the first administrator account to open your workspace.</p>
+      </header>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-muted">Full Name</label>
+          <input
+            required
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Ashraful Islam"
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
+          />
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-muted">
+            Gmail or Bangladeshi Mobile
+          </label>
+          <input
+            required
+            value={identity}
+            onChange={(e) => setIdentity(e.target.value)}
+            placeholder="admin@gmail.com or 017XXXXXXXX"
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Full Name</label>
-            <input
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Ashraful Islam"
-              className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
-              Gmail or Bangladeshi Mobile
-            </label>
-            <input
-              required
-              value={identity}
-              onChange={(e) => setIdentity(e.target.value)}
-              placeholder="admin@gmail.com or 017XXXXXXXX"
-              className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
-            />
-          </div>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Strong Password</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="8+ chars, Aa1!"
-                className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
-              />
-            </div>
-            <div>
-              <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Confirm Password</label>
-              <input
-                type="password"
-                required
-                value={confirm}
-                onChange={(e) => setConfirm(e.target.value)}
-                className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
-              />
-            </div>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Security Question</label>
-            <select
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
-            >
-              {questions.map((q) => (
-                <option key={q.index} value={String(q.index)}>
-                  {q.text}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Security Answer</label>
+            <label className="mb-1.5 block text-xs font-medium text-muted">Strong Password</label>
             <input
               type="password"
               required
-              value={answer}
-              onChange={(e) => setAnswer(e.target.value)}
-              placeholder="At least 2 characters"
-              className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="8+ chars, Aa1!"
+              className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
             />
           </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#36C99A] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
+          <div>
+            <label className="mb-1.5 block text-xs font-medium text-muted">Confirm Password</label>
+            <input
+              type="password"
+              required
+              value={confirm}
+              onChange={(e) => setConfirm(e.target.value)}
+              className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
+            />
+          </div>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-muted">Security Question</label>
+          <select
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
           >
-            {submitting ? "Creating Administrator..." : "Create First Admin"}
-            <ArrowRight className="h-4 w-4" />
-          </button>
-        </form>
-      </div>
-    </div>
+            {questions.map((q) => (
+              <option key={q.index} value={String(q.index)}>
+                {q.text}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-muted">Security Answer</label>
+          <input
+            type="password"
+            required
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            placeholder="At least 2 characters"
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-brand"
+          />
+        </div>
+
+        <button
+          type="submit"
+          disabled={submitting}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+        >
+          {submitting ? "Creating Administrator..." : "Create First Admin"}
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </form>
+    </AuthLayout>
   );
 }

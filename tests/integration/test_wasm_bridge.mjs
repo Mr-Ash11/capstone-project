@@ -29,6 +29,7 @@ function createMockSupabase() {
     orders: [],
     order_items: [],
     stock_movements: [],
+    stock_adjustment_requests: [],
     audit: [],
   };
 
@@ -95,6 +96,37 @@ function createMockSupabase() {
         ? db.orders.filter((o) => o.user_id === uid.slice(3))
         : db.orders;
       return { status: 200, text: JSON.stringify(rows) };
+    }
+
+    if (p === "/rest/v1/stock_adjustment_requests") {
+      const requester = url.searchParams.get("requested_by");
+      const rows = db.stock_adjustment_requests;
+      if (method === "GET") {
+        return { status: 200, text: JSON.stringify(requester ? rows.filter((row) => row.requested_by === requester.slice(3)) : rows) };
+      }
+      if (method === "POST") {
+        if (rows.some((row) => row.status === "pending" && row.product_id === body.product_id && row.requested_by === body.requested_by)) {
+          return { status: 409, text: "{}" };
+        }
+        const row = { id: rows.length + 1, status: "pending", ...body };
+        rows.push(row);
+        return { status: 201, text: JSON.stringify([row]) };
+      }
+    }
+
+    if (p === "/rest/v1/rpc/rpc_review_stock_adjustment" && method === "POST") {
+      const row = db.stock_adjustment_requests.find((item) => item.id === body.p_request_id);
+      const product = db.products.find((item) => item.id === row?.product_id);
+      if (!row || !product) return { status: 200, text: JSON.stringify({ ok: false, error: "Request not found." }) };
+      if (row.status !== "pending" || row.requested_by === body.p_reviewer_id ||
+          (body.p_approve && product.quantity !== row.expected_quantity)) {
+        return { status: 200, text: JSON.stringify({ ok: false, error: "Request conflicts with current state." }) };
+      }
+      row.status = body.p_approve ? "approved" : "rejected";
+      row.reviewed_by = body.p_reviewer_id;
+      row.reviewed_at = body.p_now;
+      if (body.p_approve) product.quantity = row.counted_quantity;
+      return { status: 200, text: '{"ok":true}' };
     }
 
     if (p === "/rest/v1/order_items" && method === "GET") {
@@ -386,4 +418,29 @@ assert.equal(res.payload.data.total_units, 3);
 assert.equal(res.payload.data.completed_sales_cents, 7 * 32050);
 assert.equal(res.payload.data.low_stock.length, 1);
 
-console.log("[PASS] test_wasm_bridge (C/WASM multi-hop replay + concurrent sale protection + reports)");
+// 7. Staff request an adjustment through the WASM API. Approval stays with a reviewer.
+const requestPath = "/api/inventory/adjustment-requests";
+const adminAccount = supa.db.users[0];
+const staffToken = (identity, id) => {
+  supa.db.users.push({ ...adminAccount, id, identity, role: "staff", permission_grants: 0 });
+  const login = invokeWasm(supa, {
+    method: "POST", path: "/api/auth/login", body: { identity, password: "AdminPass1!" },
+  });
+  assert.equal(login.httpStatus, 200);
+  return login.setCookieToken;
+};
+const requester = staffToken("staff1@gmail.com", "U20");
+const colleague = staffToken("staff2@gmail.com", "U21");
+const reportCount = { product_id: "WASM-101", quantity: "2", note: "Physical count" };
+const decision = { request_id: "1", decision: "approve" };
+assert.equal(invokeWasm(supa, { method: "POST", path: requestPath, token: requester, body: reportCount }).httpStatus, 201);
+assert.equal(invokeWasm(supa, { method: "POST", path: requestPath, token: requester, body: reportCount }).httpStatus, 409);
+assert.equal(invokeWasm(supa, { method: "GET", path: requestPath, token: requester }).payload.data.length, 1);
+assert.equal(invokeWasm(supa, { method: "GET", path: requestPath, token: colleague }).payload.data.length, 0);
+assert.equal(invokeWasm(supa, { method: "POST", path: requestPath + "/review", token: requester, body: decision }).httpStatus, 403);
+assert.equal(supa.db.products[0].quantity, 3);
+assert.equal(invokeWasm(supa, { method: "POST", path: requestPath + "/review", token: adminToken, body: decision }).httpStatus, 200);
+assert.equal(supa.db.products[0].quantity, 2);
+assert.equal(invokeWasm(supa, { method: "POST", path: requestPath + "/review", token: adminToken, body: decision }).httpStatus, 409);
+
+console.log("[PASS] test_wasm_bridge (C/WASM replay, concurrent sales, reports, and adjustment requests)");

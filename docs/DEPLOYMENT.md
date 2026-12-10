@@ -6,6 +6,9 @@
    1. `database/schema.sql`
    2. `database/migrations/002_rpc_transactions.sql`
    3. `database/migrations/003_rls_and_realtime.sql`
+   4. `database/migrations/004_account_permissions.sql`
+   5. `database/migrations/005_stock_adjustment_requests.sql`
+   For an existing database that already has migrations through 003, apply only 004 and 005 before deploying the updated Worker or using the updated terminal.
 3. Copy your Project URL, `anon` public key, and `service_role` secret key from **Project Settings → API**.
 
 ---
@@ -16,20 +19,7 @@
    copy .env.example .env
    ```
 2. Fill in `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and generate a strong `AUTH_SECRET` (at least 32 random characters).
-3. For local Cloudflare Worker (`wrangler dev`), create `cloudflare/.dev.vars`:
-   ```ini
-   SUPABASE_URL=https://your-project-ref.supabase.co
-   SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
-   AUTH_SECRET=your-64-char-random-secret
-   DEV_TRACE=1
-   ```
-4. For the Vite Frontend (`frontend/.env`):
-   ```ini
-   VITE_API_BASE_URL=http://localhost:8787
-   VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
-   VITE_DEV_TRACE=1
-   ```
+3. The local launcher reads the repository-root `.env` for both services. It passes the project URL and public anon key to Vite. Use `DEV_TRACE` and `VITE_DEV_TRACE` in the root file to control local execution tracing.
 
 ---
 
@@ -49,42 +39,42 @@ Double-click `terminal\run-terminal.bat` (or run from PowerShell/CMD). It automa
 ---
 
 ## 5. Local Full-Stack Development
-Run `scripts\run-local-dev.bat` or start both terminals manually:
-- Terminal 1 (Cloudflare Worker + C/WASM):
-  ```powershell
-  pnpm --dir cloudflare run dev
-  ```
-- Terminal 2 (React Frontend):
-  ```powershell
-  pnpm --dir frontend run dev
-  ```
+From the repository root, run these commands with Node.js 22 or newer and pnpm 10.
+
+```powershell
+pnpm --dir cloudflare install --frozen-lockfile
+pnpm --dir frontend install --frozen-lockfile
+pnpm dev
+```
+
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). The local Worker listens on port 8787. Press Ctrl+C in the launch terminal to stop both services.
 
 ---
 
-## 6. Deploying to Cloudflare Workers & Cloudflare Pages
+## 6. Deploying to Cloudflare Workers
 
-### A. Deploy C/WASM Backend Worker
+Build the React app from the repository root with these settings. The frontend calls the Worker API on the same origin.
+
 ```powershell
-cd cloudflare
-pnpm wrangler login
-pnpm wrangler secret put SUPABASE_URL
-pnpm wrangler secret put SUPABASE_SERVICE_ROLE_KEY
-pnpm wrangler secret put AUTH_SECRET
-pnpm wrangler deploy
+$env:VITE_API_BASE_URL = ''
+$env:VITE_SUPABASE_URL = node --env-file=.env -p 'new URL(process.env.SUPABASE_URL).origin'
+$env:VITE_SUPABASE_ANON_KEY = node --env-file=.env -p 'process.env.SUPABASE_ANON_KEY'
+$env:VITE_DEV_TRACE = '0'
+pnpm --dir frontend run build
 ```
-Note the deployed Worker URL (e.g., `https://stockroom-api-worker.<subdomain>.workers.dev`). Set `ALLOWED_ORIGIN` in `wrangler.toml` `[vars]` to your Cloudflare Pages domain.
 
-### B. Deploy Frontend to Cloudflare Pages
-1. Set `VITE_API_BASE_URL` to your deployed Worker URL, `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_DEV_TRACE=0`.
-2. Build:
-   ```powershell
-   pnpm --dir frontend run build
-   ```
-3. Deploy `frontend/dist` via Cloudflare Pages (`wrangler pages deploy frontend/dist --project-name stockroom`).
+For an existing Worker with its secrets configured, deploy the API and built assets together.
+
+```powershell
+pnpm --dir cloudflare exec wrangler whoami
+pnpm --dir cloudflare run deploy
+```
+
+For a first deployment, configure `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `AUTH_SECRET` as Worker secrets. Use the Cloudflare dashboard or a recent Wrangler version that supports deploying with a secrets file. Keep service-role credentials out of `VITE_*` settings.
 
 ---
 
 ## 7. Post-Deployment Verification
-1. Visit `/setup` on your Pages URL (or launch `terminal\run-terminal.bat`) to create the first Admin.
+1. Visit `/api/health` and `/api/auth/setup-status` on your Worker URL. If the database has no Admin, visit `/setup` to create the first one.
 2. Add a product in the Web UI and immediately view it in `terminal\stockroom.exe` → `1) View products`.
 3. Verify `DEV_TRACE` is `0` in production (`cloudflare/wrangler.toml`).

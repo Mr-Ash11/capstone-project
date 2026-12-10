@@ -73,6 +73,7 @@ int terminal_login_screen(const char *auth_secret, int dev_trace, AuthSession *s
     c_strcpy(session_out->name, sizeof session_out->name, user.name);
     c_strcpy(session_out->identity, sizeof session_out->identity, user.identity);
     c_strcpy(session_out->role, sizeof session_out->role, user.role);
+    session_out->permission_grants = user.permission_grants;
     session_out->token_version = user.token_version;
     return 1;
 }

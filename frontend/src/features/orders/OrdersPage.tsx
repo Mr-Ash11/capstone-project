@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/RefreshButton";
 import { useCallback, useEffect, useState } from "react";
-import { CheckCircle2, Eye, RefreshCw, XCircle } from "lucide-react";
+import { CheckCircle2, Eye, XCircle } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -16,7 +17,7 @@ import { ErrorState } from "../../components/ErrorState";
 export function OrdersPage() {
   const { user } = useAuth();
   const { pushToast } = useToast();
-  const canProcessDrafts = canRecordSales(user?.role);
+  const canProcessDrafts = canRecordSales(user);
 
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
@@ -63,8 +64,8 @@ export function OrdersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">Orders</h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Orders</h1>
+          <p className="mt-1 text-sm text-muted">
             {user?.role === "staff"
               ? "Showing orders created by your account."
               : "Full organization order ledger with line-item details."}
@@ -74,21 +75,14 @@ export function OrdersPage() {
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="rounded-xl border border-[#263342] bg-[#151E29] px-3 py-2 text-xs text-[#F1F5F9] outline-none"
+            className="rounded-xl border border-line bg-surface px-3 py-2 text-xs text-ink outline-none"
           >
             <option value="">All Statuses</option>
             <option value="draft">Draft</option>
             <option value="completed">Completed</option>
             <option value="cancelled">Cancelled</option>
           </select>
-          <button
-            type="button"
-            onClick={loadOrders}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#263342] bg-[#151E29] px-3.5 py-2 text-xs font-medium text-[#F1F5F9]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={loadOrders} />
         </div>
       </div>
 
@@ -102,10 +96,10 @@ export function OrdersPage() {
           description="Sales orders created from the POS or terminal will appear here."
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#263342] bg-[#151E29]">
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#263342] bg-[#101720] text-[#94A3B8]">
+              <thead className="border-b border-line bg-surface text-muted">
                 <tr>
                   <th className="px-5 py-3.5 font-medium">Order ID</th>
                   <th className="px-5 py-3.5 font-medium">Status</th>
@@ -116,10 +110,10 @@ export function OrdersPage() {
                   <th className="px-5 py-3.5 text-right font-medium">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#263342]">
+              <tbody className="divide-y divide-line">
                 {visibleOrders.map((o) => (
-                  <tr key={o.id} className="hover:bg-[#0B0F14]/40">
-                    <td className="px-5 py-3.5 font-mono font-semibold text-[#4B91FF]">{o.id}</td>
+                  <tr key={o.id} className="hover:bg-canvas/40">
+                    <td className="px-5 py-3.5 font-mono font-semibold text-accent">{o.id}</td>
                     <td className="px-5 py-3.5">
                       <Badge
                         tone={
@@ -133,18 +127,18 @@ export function OrdersPage() {
                         {o.status}
                       </Badge>
                     </td>
-                    <td className="px-5 py-3.5 font-mono text-[#94A3B8]">{o.user_id}</td>
-                    <td className="px-5 py-3.5 text-[#F1F5F9]">{o.items.length} line(s)</td>
-                    <td className="px-5 py-3.5 font-mono font-semibold text-[#F1F5F9]">
+                    <td className="px-5 py-3.5 font-mono text-muted">{o.user_id}</td>
+                    <td className="px-5 py-3.5 text-ink">{o.items.length} line(s)</td>
+                    <td className="px-5 py-3.5 font-mono font-semibold text-ink">
                       {formatBdtFromCents(o.total_cents)}
                     </td>
-                    <td className="px-5 py-3.5 text-[#94A3B8]">{formatTimestamp(o.created_at)}</td>
+                    <td className="px-5 py-3.5 text-muted">{formatTimestamp(o.created_at)}</td>
                     <td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-2">
                         <button
                           type="button"
                           onClick={() => setSelectedOrder(o)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#263342] bg-[#0B0F14] px-2.5 py-1.5 text-[11px] font-medium text-[#F1F5F9] hover:border-[#4B91FF]/50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px] font-medium text-ink hover:border-accent/50"
                         >
                           <Eye className="h-3 w-3" />
                           Details
@@ -155,7 +149,7 @@ export function OrdersPage() {
                               type="button"
                               disabled={busyId === o.id}
                               onClick={() => handleAction(o.id, "complete")}
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#36C99A]/15 px-2.5 py-1.5 text-[11px] font-medium text-[#36C99A] hover:bg-[#36C99A]/25"
+                              className="inline-flex items-center gap-1 rounded-lg bg-brand/15 px-2.5 py-1.5 text-[11px] font-medium text-brand hover:bg-brand/25"
                             >
                               <CheckCircle2 className="h-3 w-3" />
                               Complete
@@ -164,7 +158,7 @@ export function OrdersPage() {
                               type="button"
                               disabled={busyId === o.id}
                               onClick={() => handleAction(o.id, "cancel")}
-                              className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-medium text-rose-300 hover:bg-rose-500/25"
+                              className="inline-flex items-center gap-1 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-medium text-rose-700 hover:bg-rose-500/25"
                             >
                               <XCircle className="h-3 w-3" />
                               Cancel
@@ -195,24 +189,24 @@ export function OrdersPage() {
       >
         {selectedOrder && (
           <div className="space-y-4">
-            <div className="divide-y divide-[#263342] rounded-xl border border-[#263342] bg-[#0B0F14]">
+            <div className="divide-y divide-line rounded-xl border border-line bg-canvas">
               {selectedOrder.items.map((it) => (
                 <div key={it.product_id} className="flex items-center justify-between px-4 py-3 text-xs">
                   <div>
-                    <div className="font-medium text-[#F1F5F9]">{it.product_name}</div>
-                    <div className="font-mono text-[11px] text-[#94A3B8]">
+                    <div className="font-medium text-ink">{it.product_name}</div>
+                    <div className="font-mono text-[11px] text-muted">
                       {it.product_id} • {formatBdtFromCents(it.price_cents)} × {it.quantity}
                     </div>
                   </div>
-                  <div className="font-mono font-semibold text-[#F1F5F9]">
+                  <div className="font-mono font-semibold text-ink">
                     {formatBdtFromCents(it.price_cents * it.quantity)}
                   </div>
                 </div>
               ))}
             </div>
-            <div className="flex items-center justify-between border-t border-[#263342] pt-3 text-sm">
-              <span className="text-[#94A3B8]">Order Total</span>
-              <span className="font-mono font-bold text-[#36C99A]">
+            <div className="flex items-center justify-between border-t border-line pt-3 text-sm">
+              <span className="text-muted">Order Total</span>
+              <span className="font-mono font-bold text-brand">
                 {formatBdtFromCents(selectedOrder.total_cents)}
               </span>
             </div>

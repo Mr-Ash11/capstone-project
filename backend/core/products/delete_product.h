@@ -2,7 +2,7 @@
  * MODULE: DELETE PRODUCT
  *
  * RESPONSIBILITY:
- * Soft-deletes eligible products (Admin/Manager only, zero stock,
+ * Soft-deletes eligible products (administrator only, zero stock,
  * and not referenced by any draft order).
  *
  * MAIN FUNCTION:

@@ -1,3 +1,4 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: INVENTORY & SALES REPORTS IMPLEMENTATION
  *
@@ -31,11 +32,11 @@ Result report_generate(const AuthSession *actor, int64_t from_ts, int64_t to_ts,
         return result_fail_code(401, "Authentication required.");
     }
 
-    int role_ok = (c_strcmp(actor->role, "staff") != 0);
-    trace_add_validation(trace, "Role (Admin/Manager)", role_ok);
+    int role_ok = account_has_permission(actor, PERM_VIEW_REPORTS);
+    trace_add_validation(trace, "Permission", role_ok);
     if (!role_ok) {
-        trace_finish(trace, 0, "Staff blocked from reports.");
-        return result_fail_code(403, "Reports require Admin or Manager permission.");
+        trace_finish(trace, 0, "Operational reporting permission required.");
+        return result_fail_code(403, "Operational reporting permission required.");
     }
 
     if (!repo_product_list_active(&g_rep_products) ||

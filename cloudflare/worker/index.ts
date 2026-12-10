@@ -48,6 +48,9 @@ function buildCorsHeaders(request: Request, env: Env): Headers {
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
+    if (env.ASSETS && url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
+      return env.ASSETS.fetch(request);
+    }
     const cors = buildCorsHeaders(request, env);
 
     if (request.method === "OPTIONS") {

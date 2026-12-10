@@ -1,3 +1,4 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: EDIT MOVEMENT NOTE IMPLEMENTATION
  *
@@ -23,11 +24,11 @@ Result movement_note_update(const AuthSession *actor, const char *movement_id,
         return result_fail_code(401, "Authentication required.");
     }
 
-    int role_ok = (c_strcmp(actor->role, "admin") == 0 || c_strcmp(actor->role, "manager") == 0);
-    trace_add_validation(trace, "Role (Admin/Manager)", role_ok);
+    int role_ok = account_has_permission(actor, PERM_EDIT_MOVEMENT_NOTE);
+    trace_add_validation(trace, "Permission", role_ok);
     if (!role_ok) {
-        trace_finish(trace, 0, "Staff blocked from editing movement notes.");
-        return result_fail_code(403, "Only Admin or Manager can edit movement notes.");
+        trace_finish(trace, 0, "Stock history editing permission required.");
+        return result_fail_code(403, "Stock history editing permission required.");
     }
 
     int ok_note = validate_label(note, 200);

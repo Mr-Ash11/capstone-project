@@ -35,6 +35,26 @@ typedef struct {
     int      count;
 } MovementList;
 
+#define MAX_ADJUSTMENT_REQUESTS 100
+
+typedef struct {
+    int64_t id;
+    char product_id[68];
+    char requested_by[24];
+    char reviewed_by[24];
+    char status[16];
+    char note[204];
+    int64_t expected_quantity;
+    int64_t counted_quantity;
+    int64_t created_at;
+    int64_t reviewed_at;
+} StockAdjustmentRequest;
+
+typedef struct {
+    StockAdjustmentRequest items[MAX_ADJUSTMENT_REQUESTS];
+    int count;
+} StockAdjustmentRequestList;
+
 typedef struct {
     int     ok;
     char    id[68];

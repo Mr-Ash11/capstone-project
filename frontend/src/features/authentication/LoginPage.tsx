@@ -1,6 +1,7 @@
+import { AuthLayout } from "../../layouts/AuthLayout";
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Lock, LogIn } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -12,6 +13,7 @@ export function LoginPage() {
   const navigate = useNavigate();
   const [identity, setIdentity] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -33,75 +35,70 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-[#0B0F14] p-4">
-      <div className="w-full max-w-md rounded-2xl border border-[#263342] bg-[#151E29] p-8 shadow-2xl">
-        <div className="mb-7 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#36C99A]/15 font-mono text-base font-bold text-[#36C99A] ring-1 ring-[#36C99A]/30">
-            SR
-          </div>
-          <div>
-            <h1 className="text-lg font-bold text-[#F1F5F9]">Sign in to STOCKROOM</h1>
-            <p className="text-xs text-[#94A3B8]">
-              C11/WASM Backend • Shared Supabase PostgreSQL
-            </p>
+    <AuthLayout>
+      <header className="mb-7">
+        <h1>Sign in</h1>
+        <p className="mt-2 text-sm leading-relaxed text-muted">Enter your account details to open your workspace.</p>
+      </header>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div>
+          <label htmlFor="login-identity" className="mb-1.5 block text-sm font-semibold text-ink">
+            Gmail or Bangladeshi mobile number
+          </label>
+          <input
+            required
+            id="login-identity"
+            autoComplete="username"
+            value={identity}
+            onChange={(e) => setIdentity(e.target.value)}
+            placeholder="user@gmail.com or 017XXXXXXXX"
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none transition focus:border-brand"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="login-password" className="mb-1.5 block text-sm font-semibold text-ink">Password</label>
+          <div className="relative">
+            <input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              required
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Enter your password"
+              className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 pr-10 text-sm text-ink outline-none transition focus:border-brand"
+            />
+            <button type="button" className="absolute right-1 top-1 grid h-9 w-10 place-items-center rounded-lg text-muted hover:bg-line" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>
+              {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+            </button>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">
-              Gmail or Bangladeshi Mobile
-            </label>
-            <input
-              required
-              autoComplete="username"
-              value={identity}
-              onChange={(e) => setIdentity(e.target.value)}
-              placeholder="user@gmail.com or 017XXXXXXXX"
-              className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none transition focus:border-[#36C99A]"
-            />
-          </div>
+        <button
+          type="submit"
+          disabled={submitting}
+          className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+        >
+          {submitting ? "Signing in…" : "Sign in"}
+          <ArrowRight size={17} aria-hidden="true" />
+        </button>
+      </form>
 
-          <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Password</label>
-            <div className="relative">
-              <input
-                type="password"
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter your password"
-                className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 pr-10 text-sm text-[#F1F5F9] outline-none transition focus:border-[#36C99A]"
-              />
-              <Lock className="pointer-events-none absolute right-3.5 top-3 h-4 w-4 text-[#94A3B8]" />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#36C99A] px-4 py-2.5 text-sm font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
-          >
-            <LogIn className="h-4 w-4" />
-            {submitting ? "Signing in..." : "Sign In"}
-          </button>
-        </form>
-
-        <div className="mt-6 flex flex-col gap-2 border-t border-[#263342] pt-5 text-xs text-[#94A3B8]">
-          <div className="flex items-center justify-between">
-            <Link to="/register" className="text-[#4B91FF] hover:underline">
-              Register Manager / Staff
-            </Link>
-            <Link to="/forgot-password" className="text-[#4B91FF] hover:underline">
-              Forgot password?
-            </Link>
-          </div>
-          <Link to="/accept-invitation" className="text-center text-[#36C99A] hover:underline">
-            Have an Admin invitation code? Accept Invitation
+      <div className="mt-6 flex flex-col gap-2 border-t border-line pt-5 text-xs text-muted">
+        <div className="flex items-center justify-between">
+          <Link to="/register" className="text-accent hover:underline">
+            Request an account
+          </Link>
+          <Link to="/forgot-password" className="text-accent hover:underline">
+            Forgot password?
           </Link>
         </div>
+        <Link to="/accept-invitation" className="text-center text-brand hover:underline">
+          Accept an admin invitation
+        </Link>
       </div>
-    </div>
+    </AuthLayout>
   );
 }

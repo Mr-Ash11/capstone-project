@@ -27,6 +27,8 @@ int repo_user_update_recovery_state(const char *user_id, int answer_fails, int64
                                     int64_t now_unix);
 int repo_user_reset_password(const char *user_id, const char *password_hash, int new_token_version,
                              int64_t now_unix);
+int repo_user_set_access(const char *user_id, const char *expected_role, const char *new_role,
+                         unsigned grants, int64_t now, int *matched_out);
 int repo_user_update_account_fields(const char *user_id, const char *name, const char *role,
                                     const char *status, int password_fails, int answer_fails,
                                     int64_t lock_until, int64_t now_unix);
@@ -40,6 +42,10 @@ int repo_audit_log(const char *identity, const char *event_type, int64_t now_uni
 /* Products */
 int repo_product_list_active(ProductList *out);
 int repo_product_find_by_id(const char *id, Product *out, int *found_out);
+int repo_adjustment_requests(const char *requester, StockAdjustmentRequestList *out);
+int repo_adjustment_request_create(const StockAdjustmentRequest *request, int *status);
+int repo_adjustment_request_review(int64_t id, const char *reviewer, int approve,
+                                   int64_t now, DbRpcOutcome *out);
 int repo_product_create(const char *id, const char *name, const char *category,
                         int64_t price_cents, int64_t quantity, const char *user_id,
                         int64_t now_unix, DbRpcOutcome *outcome);

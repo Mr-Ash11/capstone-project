@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 690 500" fill="none">
+  <path d="M97 357C34 312 67 210 129 159c67-55 147-68 233-59 92 9 152 46 202 110 75 95 43 203-44 231-71 23-316 14-423-84Z" fill="#e4ebeb"/>
+  <path d="M76 430h550" stroke="#b6c5c5" stroke-width="2"/>
+
+  <!-- Receiving station -->
+  <path d="M106 255h130v159H106z" fill="#236481"/>
+  <path d="m236 255 18-12v159l-18 12Z" fill="#184e68"/>
+  <path d="m106 255 18-12h130l-18 12Z" fill="#5794a7"/>
+  <rect x="121" y="271" width="100" height="28" rx="3" fill="#ddebed"/>
+  <path d="M133 285h35m20 0h20" stroke="#588596" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#5794a7">
+    <rect x="121" y="311" width="28" height="22" rx="2"/><rect x="157" y="311" width="28" height="22" rx="2"/><rect x="193" y="311" width="28" height="22" rx="2"/>
+    <rect x="121" y="341" width="28" height="22" rx="2"/><rect x="157" y="341" width="28" height="22" rx="2"/><rect x="193" y="341" width="28" height="22" rx="2"/>
+    <rect x="121" y="371" width="28" height="22" rx="2"/><rect x="157" y="371" width="28" height="22" rx="2"/><rect x="193" y="371" width="28" height="22" rx="2"/>
+  </g>
+
+  <!-- Inventory checklist -->
+  <rect x="246" y="103" width="235" height="320" rx="13" fill="#abc1c8"/>
+  <rect x="232" y="90" width="235" height="320" rx="13" fill="#27627d"/>
+  <rect x="246" y="105" width="207" height="291" rx="6" fill="#fffefa"/>
+  <path d="M313 96V85a14 14 0 0 1 14-14h42a14 14 0 0 1 14 14v11h18v17a9 9 0 0 1-9 9h-88a9 9 0 0 1-9-9V96z" fill="#5794a7"/>
+  <path d="M336 85h24" stroke="#e2eced" stroke-width="4" stroke-linecap="round"/>
+  <g fill="#e1ecee">
+    <rect x="268" y="151" width="41" height="41" rx="5"/><rect x="268" y="224" width="41" height="41" rx="5"/><rect x="268" y="297" width="41" height="41" rx="5"/>
+  </g>
+  <g stroke="#27627d" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="m277 171 8 8 15-17m-23 82 8 8 15-17m-23 82 8 8 15-17"/>
+    <path d="M328 165h87m-87 73h87m-87 73h87" opacity=".64"/>
+  </g>
+  <path d="M328 179h60m-60 73h41m-41 73h58" stroke="#b1c7ce" stroke-width="5" stroke-linecap="round"/>
+
+  <!-- Outbound cartons -->
+  <path d="M475 345h93v83h-93z" fill="#c58c53"/>
+  <path d="m568 345 20-14v83l-20 14Z" fill="#a46b38"/>
+  <path d="m475 345 20-14h93l-20 14Z" fill="#e2b47e"/>
+  <path d="M523 370h31v16h-31z" fill="#f6e5cd"/>
+  <path d="M568 369h57v59h-57z" fill="#d5a168"/>
+  <path d="m625 369 13-9v59l-13 9Z" fill="#b77c46"/>
+  <path d="m568 369 13-9h57l-13 9Z" fill="#eac399"/>
+  <path d="M585 387h24v12h-24z" fill="#fbecda"/>
+  <path d="M515 293h72v47h-72z" fill="#d5a168"/>
+  <path d="m587 293 14-10v47l-14 10Z" fill="#af7540"/>
+  <path d="m515 293 14-10h72l-14 10Z" fill="#e8be8c"/>
+  <path d="M543 293h11v47h-11z" fill="#f4d5ae"/>
+
+  <!-- Inventory workers -->
+  <path d="m179 237 15 1 4 46-7 39h-12l3-40-8-25-11 24-4 38h-12l-1-42 12-41z" fill="#20323b"/>
+  <path d="m146 319 14 1 2 7h-22zM178 321h14l10 7h-24z" fill="#14262e"/>
+  <path d="M176 171c-8 0-13 5-13 12v15l13 4 10-13v-13z" fill="#ab7055"/>
+  <path d="M162 185c-3-15 6-22 17-18 9 2 10 8 7 13l-7-4-4 8-8 4z" fill="#20323b"/>
+  <path d="m172 196-7-2-12 8-5 42 41 1 4-39-10-10-5 7z" fill="#e5ab72"/>
+  <path d="m187 204 9 17 22-5 4 7-29 12-13-15" fill="#ab7055"/>
+  <path d="m210 206 19-4 3 17-18 5z" fill="#1c4e65"/>
+  <path d="M504 217c-8 0-14 6-14 13v12l14 4 9-12v-11z" fill="#aa715b"/>
+  <path d="M488 232c-3-11 4-21 15-20 9 0 15 9 12 17l-8-2-4-7-7 9-2 14h-7z" fill="#233946"/>
+  <path d="m496 244-11 5-5 32 36 3-1-33-10-8-4 8z" fill="#548fa2"/>
+  <path d="m482 278 33 2 8 51h-17l-7-29-8 29h-18z" fill="#243842"/>
+  <path d="M478 329h12l-6 47h-11zm28 0h13l5 47h-11z" fill="#aa715b"/>
+  <path d="M473 375h11v8h-21zm40 0h11l8 8h-19z" fill="#233946"/>
+  <path d="m486 248-10 13-22-7-2 7 27 14 13-9" fill="#aa715b"/>
+  <path d="m446 241 17 6-6 17-17-7z" fill="#224f60"/>
+</svg>

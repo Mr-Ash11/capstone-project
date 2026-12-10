@@ -53,7 +53,7 @@ export function EditProductPage() {
   };
 
   if (loading) {
-    return <div className="h-64 animate-pulse rounded-2xl border border-[#263342] bg-[#151E29]" />;
+    return <div className="h-64 animate-pulse rounded-2xl border border-line bg-surface" />;
   }
   if (error) return <ErrorState message={error} />;
 
@@ -62,14 +62,14 @@ export function EditProductPage() {
       <div className="flex items-center gap-3">
         <Link
           to="/products"
-          className="rounded-xl border border-[#263342] bg-[#151E29] p-2 text-[#94A3B8] hover:text-[#F1F5F9]"
+          className="rounded-xl border border-line bg-surface p-2 text-muted hover:text-ink"
         >
           <ArrowLeft className="h-4 w-4" />
         </Link>
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">Edit Product: {id}</h1>
-          <p className="text-xs text-[#94A3B8]">
-            Current stock quantity: <span className="font-mono text-[#F1F5F9]">{quantity}</span> (use
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Edit Product: {id}</h1>
+          <p className="text-xs text-muted">
+            Current stock quantity: <span className="font-mono text-ink">{quantity}</span> (use
             Stock Management to change quantity)
           </p>
         </div>
@@ -77,48 +77,48 @@ export function EditProductPage() {
 
       <form
         onSubmit={handleSubmit}
-        className="space-y-5 rounded-2xl border border-[#263342] bg-[#151E29] p-6"
+        className="space-y-5 rounded-2xl border border-line bg-surface p-6"
       >
         <div>
-          <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Product Name</label>
+          <label className="mb-1.5 block text-xs font-medium text-muted">Product Name</label>
           <input
             required
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#4B91FF]"
+            className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-accent"
           />
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Category</label>
+            <label className="mb-1.5 block text-xs font-medium text-muted">Category</label>
             <input
               required
               value={category}
               onChange={(e) => setCategory(e.target.value)}
-              className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 text-sm text-[#F1F5F9] outline-none focus:border-[#4B91FF]"
+              className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 text-sm text-ink outline-none focus:border-accent"
             />
           </div>
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-[#94A3B8]">Unit Price (BDT)</label>
+            <label className="mb-1.5 block text-xs font-medium text-muted">Unit Price (BDT)</label>
             <input
               required
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2.5 font-mono text-sm text-[#F1F5F9] outline-none focus:border-[#4B91FF]"
+              className="w-full rounded-xl border border-line bg-canvas px-3.5 py-2.5 font-mono text-sm text-ink outline-none focus:border-accent"
             />
           </div>
         </div>
-        <div className="flex justify-end gap-3 border-t border-[#263342] pt-4">
+        <div className="flex justify-end gap-3 border-t border-line pt-4">
           <Link
             to="/products"
-            className="rounded-xl border border-[#263342] px-4 py-2 text-xs font-medium text-[#94A3B8]"
+            className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-muted"
           >
             Cancel
           </Link>
           <button
             type="submit"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#4B91FF] px-5 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-accent px-5 py-2 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
           >
             <Save className="h-3.5 w-3.5" />
             {saving ? "Saving..." : "Save Changes"}

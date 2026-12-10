@@ -5,6 +5,7 @@
 #include "backend/core/sales/record_sale.h"
 #include <stdio.h>
 #include <string.h>
+#include "backend/core/accounts/permissions.h"
 
 void terminal_record_sale_screen(const AuthSession *actor, int dev_trace)
 {
@@ -12,8 +13,8 @@ void terminal_record_sale_screen(const AuthSession *actor, int dev_trace)
     int64_t total_cents = 0;
     ExecutionTrace trace;
 
-    if (strcmp(actor->role, "manager") == 0) {
-        puts("Manager role cannot record sales.");
+    if (!account_has_permission(actor, PERM_RECORD_SALE)) {
+        puts("Sales permission required.");
         return;
     }
 

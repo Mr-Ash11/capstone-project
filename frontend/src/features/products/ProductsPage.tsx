@@ -1,11 +1,12 @@
+import { RefreshButton } from "../../components/RefreshButton";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Search, PlusSquare, Edit3, Trash2, ArrowDownUp, RefreshCw } from "lucide-react";
+import { Search, PlusSquare, Edit3, Trash2, ArrowDownUp } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
 import { useRealtimeSync } from "../../hooks/useRealtimeSync";
-import { canDeleteProduct } from "../../utils/permissions";
+import { canDeleteProduct, canWriteProducts } from "../../utils/permissions";
 import { formatBdtFromCents } from "../../utils/format";
 import type { Product } from "../../types/stockroom";
 import { Badge } from "../../components/Badge";
@@ -16,6 +17,8 @@ import { ErrorState } from "../../components/ErrorState";
 
 export function ProductsPage() {
   const { user } = useAuth();
+  const canEdit = canWriteProducts(user);
+  const canDelete = canDeleteProduct(user);
   const { pushToast } = useToast();
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,9 +56,17 @@ export function ProductsPage() {
   useRealtimeSync(loadProducts, true);
 
   const categories = useMemo(
-    () => Array.from(new Set(products.map((p) => p.category))).sort(),
-    [products]
+    () => Array.from(new Set([...products.map((product) => product.category), category].filter(Boolean))).sort(),
+    [products, category]
   );
+  const hasFilters = Boolean(search || category || lowOnly || sortBy !== "id");
+
+  function clearFilters() {
+    setSearch("");
+    setCategory("");
+    setLowOnly(false);
+    setSortBy("id");
+  }
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -75,46 +86,41 @@ export function ProductsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">Products Catalog</h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            Manage active SKUs. Filtered and sorted inside the C11/WASM backend.
+          <h1 className="text-2xl font-bold tracking-tight text-ink">Product catalog</h1>
+          <p className="mt-1 text-sm text-muted">
+            Find products, update details, and spot items that need replenishing.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={loadProducts}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#263342] bg-[#151E29] px-3.5 py-2 text-xs font-medium text-[#F1F5F9] hover:border-[#4B91FF]/50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Sync
-          </button>
-          <Link
+          <RefreshButton onRefresh={loadProducts} />
+          {canEdit && (<Link
             to="/products/add"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#36C99A] px-4 py-2 text-xs font-semibold text-[#0B0F14] transition hover:brightness-110"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
           >
             <PlusSquare className="h-3.5 w-3.5" />
             Add Product
-          </Link>
+          </Link>)}
         </div>
       </div>
 
       {/* Filters Bar */}
-      <div className="grid gap-3 rounded-2xl border border-[#263342] bg-[#151E29] p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 rounded-2xl border border-line bg-surface p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-[#94A3B8]" />
+          <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted" />
           <input
+            aria-label="Search the catalog"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search ID, name, category..."
-            className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] py-2 pl-9 pr-3 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+            className="w-full rounded-xl border border-line bg-canvas py-2 pl-9 pr-3 text-sm text-ink outline-none focus:border-brand"
           />
         </div>
 
         <select
+          aria-label="Filter by category"
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="rounded-xl border border-[#263342] bg-[#0B0F14] px-3 py-2 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+          className="rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink outline-none focus:border-brand"
         >
           <option value="">All Categories</option>
           {categories.map((c) => (
@@ -125,11 +131,12 @@ export function ProductsPage() {
         </select>
 
         <div className="flex items-center gap-2">
-          <ArrowDownUp className="h-4 w-4 shrink-0 text-[#94A3B8]" />
+          <ArrowDownUp className="h-4 w-4 shrink-0 text-muted" />
           <select
+            aria-label="Sort products"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value)}
-            className="w-full rounded-xl border border-[#263342] bg-[#0B0F14] px-3 py-2 text-sm text-[#F1F5F9] outline-none focus:border-[#36C99A]"
+            className="w-full rounded-xl border border-line bg-canvas px-3 py-2 text-sm text-ink outline-none focus:border-brand"
           >
             <option value="id">Sort: Product ID</option>
             <option value="name">Sort: Name (A-Z)</option>
@@ -141,15 +148,20 @@ export function ProductsPage() {
           </select>
         </div>
 
-        <label className="flex cursor-pointer items-center justify-between rounded-xl border border-[#263342] bg-[#0B0F14] px-3.5 py-2 text-xs font-medium text-[#F1F5F9]">
+        <label className="flex cursor-pointer items-center justify-between rounded-xl border border-line bg-canvas px-3.5 py-2 text-xs font-medium text-ink">
           <span>Low stock only (&lt; 5)</span>
           <input
             type="checkbox"
             checked={lowOnly}
             onChange={(e) => setLowOnly(e.target.checked)}
-            className="h-4 w-4 accent-[#36C99A]"
+            className="h-4 w-4 accent-brand"
           />
         </label>
+      </div>
+
+      <div className="flex min-h-7 items-center justify-between gap-3 text-sm text-muted">
+        <p role="status">{loading || error ? "" : `${products.length} ${products.length === 1 ? "product" : "products"}`}</p>
+        {hasFilters && <button type="button" onClick={clearFilters} className="rounded-lg px-2 py-1 text-xs font-semibold text-brand hover:bg-brand/10">Clear filters</button>}
       </div>
 
       {loading ? (
@@ -158,22 +170,22 @@ export function ProductsPage() {
         <ErrorState message={error} onRetry={loadProducts} />
       ) : products.length === 0 ? (
         <EmptyState
-          title="No matching products"
-          description="Try clearing your search filters or add a new SKU to the inventory."
-          action={
+          title={hasFilters ? "No matching products" : "Your catalog is empty"}
+          description={hasFilters ? "Clear the filters to see more products." : "Add your first product to start tracking inventory."}
+          action={canEdit && (
             <Link
               to="/products/add"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#36C99A] px-4 py-2 text-xs font-semibold text-[#0B0F14]"
+              className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white"
             >
               Add Product
             </Link>
-          }
+          )}
         />
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#263342] bg-[#151E29]">
+        <div className="overflow-hidden rounded-2xl border border-line bg-surface">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#263342] bg-[#101720] text-[#94A3B8]">
+              <thead className="border-b border-line bg-surface text-muted">
                 <tr>
                   <th className="px-5 py-3.5 font-medium">Product ID</th>
                   <th className="px-5 py-3.5 font-medium">Name</th>
@@ -181,47 +193,47 @@ export function ProductsPage() {
                   <th className="px-5 py-3.5 font-medium">Unit Price</th>
                   <th className="px-5 py-3.5 font-medium">Stock</th>
                   <th className="px-5 py-3.5 font-medium">Status</th>
-                  <th className="px-5 py-3.5 text-right font-medium">Actions</th>
+                  {(canEdit || canDelete) && <th className="px-5 py-3.5 text-right font-medium">Actions</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#263342]">
+              <tbody className="divide-y divide-line">
                 {products.map((p) => (
-                  <tr key={p.id} className="transition hover:bg-[#0B0F14]/40">
-                    <td className="px-5 py-3.5 font-mono font-medium text-[#4B91FF]">{p.id}</td>
-                    <td className="px-5 py-3.5 font-medium text-[#F1F5F9]">{p.name}</td>
-                    <td className="px-5 py-3.5 text-[#94A3B8]">{p.category}</td>
-                    <td className="px-5 py-3.5 font-mono text-[#F1F5F9]">
+                  <tr key={p.id} className="transition hover:bg-canvas/40">
+                    <td className="px-5 py-3.5 font-mono font-medium text-accent">{p.id}</td>
+                    <td className="px-5 py-3.5 font-medium text-ink">{p.name}</td>
+                    <td className="px-5 py-3.5 text-muted">{p.category}</td>
+                    <td className="px-5 py-3.5 font-mono text-ink">
                       {formatBdtFromCents(p.price_cents)}
                     </td>
-                    <td className="px-5 py-3.5 font-mono font-semibold text-[#F1F5F9]">
+                    <td className="px-5 py-3.5 font-mono font-semibold text-ink">
                       {p.quantity.toLocaleString()}
                     </td>
                     <td className="px-5 py-3.5">
                       <Badge tone={p.low_stock ? "amber" : "emerald"}>
-                        {p.low_stock ? "Low Stock" : "In Stock"}
+                        {p.quantity === 0 ? "Out of stock" : p.low_stock ? "Low stock" : "In stock"}
                       </Badge>
                     </td>
-                    <td className="px-5 py-3.5">
+                    {(canEdit || canDelete) && (<td className="px-5 py-3.5">
                       <div className="flex items-center justify-end gap-2">
-                        <Link
+                        {canEdit && (<Link
                           to={`/products/${encodeURIComponent(p.id)}/edit`}
-                          className="inline-flex items-center gap-1 rounded-lg border border-[#263342] bg-[#0B0F14] px-2.5 py-1.5 text-[11px] font-medium text-[#F1F5F9] hover:border-[#4B91FF]/50"
+                          className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px] font-medium text-ink hover:border-accent/50"
                         >
                           <Edit3 className="h-3 w-3" />
                           Edit
-                        </Link>
-                        {canDeleteProduct(user?.role) && (
+                        </Link>)}
+                        {canDelete && (
                           <button
                             type="button"
                             onClick={() => setDeleteTarget(p)}
-                            className="inline-flex items-center gap-1 rounded-lg border border-[#263342] bg-[#0B0F14] px-2.5 py-1.5 text-[11px] font-medium text-rose-300 hover:border-rose-500/50"
+                            className="inline-flex items-center gap-1 rounded-lg border border-line bg-canvas px-2.5 py-1.5 text-[11px] font-medium text-rose-700 hover:border-rose-500/50"
                           >
                             <Trash2 className="h-3 w-3" />
                             Delete
                           </button>
                         )}
                       </div>
-                    </td>
+                    </td>)}
                   </tr>
                 ))}
               </tbody>
@@ -238,19 +250,19 @@ export function ProductsPage() {
       >
         {deleteTarget && (
           <div className="space-y-4">
-            <p className="text-sm text-[#94A3B8]">
+            <p className="text-sm text-muted">
               Confirm soft deletion of{" "}
-              <span className="font-semibold text-[#F1F5F9]">
+              <span className="font-semibold text-ink">
                 {deleteTarget.id} — {deleteTarget.name}
               </span>
               . Current stock:{" "}
-              <span className="font-mono text-[#F1F5F9]">{deleteTarget.quantity}</span>.
+              <span className="font-mono text-ink">{deleteTarget.quantity}</span>.
             </p>
             <div className="flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setDeleteTarget(null)}
-                className="rounded-xl border border-[#263342] px-4 py-2 text-xs font-medium text-[#94A3B8] hover:text-[#F1F5F9]"
+                className="rounded-xl border border-line px-4 py-2 text-xs font-medium text-muted hover:text-ink"
               >
                 Cancel
               </button>

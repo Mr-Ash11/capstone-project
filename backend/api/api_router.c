@@ -23,12 +23,14 @@
 #include "backend/core/products/delete_product.h"
 #include "backend/core/inventory/receive_stock.h"
 #include "backend/core/inventory/adjust_stock.h"
+#include "backend/core/inventory/adjustment_requests.h"
 #include "backend/core/sales/record_sale.h"
 #include "backend/core/orders/view_orders.h"
 #include "backend/core/stock_history/stock_history.h"
 #include "backend/core/stock_history/edit_movement_note.h"
 #include "backend/core/reports/reports.h"
 #include "backend/core/accounts/manage_accounts.h"
+#include "backend/core/accounts/permissions.h"
 #include "backend/database/repository.h"
 
 /* Shared BSS scratch buffers to keep WASM/native stack usage tiny */
@@ -38,6 +40,7 @@ static OrderItemList g_api_order_items;
 static MovementList  g_api_movements;
 static UserList      g_api_users;
 static ReportSummary g_api_report;
+static StockAdjustmentRequestList g_api_adjustments;
 static char          g_api_data_buf[220000];
 static char          g_api_trace_buf[4096];
 
@@ -101,11 +104,17 @@ static void write_result_json(ApiResponse *resp, int status, int ok, const char 
 
 static void write_user_obj(JsonWriter *w, const User *u)
 {
+    AuthSession account = {0};
+    c_strcpy(account.user_id, sizeof account.user_id, u->id);
+    c_strcpy(account.role, sizeof account.role, u->role);
+    account.permission_grants = u->permission_grants;
     jw_obj_begin(w);
     jw_kv_str(w, "id", u->id);
     jw_kv_str(w, "name", u->name);
     jw_kv_str(w, "identity", u->identity);
     jw_kv_str(w, "role", u->role);
+    jw_kv_i64(w, "permissions", account_permissions(&account));
+    jw_kv_i64(w, "permission_grants", u->permission_grants & account_grantable_permissions(u->role));
     jw_kv_str(w, "status", u->status);
     jw_kv_i64(w, "question", u->question);
     jw_kv_i64(w, "password_fails", u->password_fails);
@@ -151,6 +160,7 @@ static int authenticate_request(const ApiRequest *req, AuthSession *session_out,
     }
     /* Always reflect live role & name from PostgreSQL */
     c_strcpy(session_out->role, sizeof session_out->role, u.role);
+    session_out->permission_grants = u.permission_grants;
     c_strcpy(session_out->name, sizeof session_out->name, u.name);
     if (live_user_out) *live_user_out = u;
     return 1;
@@ -556,6 +566,55 @@ void api_handle_request(const ApiRequest *req, ApiResponse *resp)
         return;
     }
 
+    if (c_strcmp(req->path, "/api/inventory/adjustment-requests") == 0) {
+        if (c_strcmp(req->method, "GET") == 0) {
+            Result r = stock_request_list(&actor, &g_api_adjustments, &trace);
+            if (!r.ok) {
+                write_result_json(resp, r.http_status, 0, r.message, NULL, &trace);
+                return;
+            }
+            jw_init(&dw, g_api_data_buf, sizeof g_api_data_buf);
+            jw_arr_begin(&dw);
+            for (int i = 0; i < g_api_adjustments.count; ++i) {
+                const StockAdjustmentRequest *row = &g_api_adjustments.items[i];
+                jw_obj_begin(&dw);
+                jw_kv_i64(&dw, "id", row->id);
+                jw_kv_str(&dw, "product_id", row->product_id);
+                jw_kv_str(&dw, "requested_by", row->requested_by);
+                jw_kv_str(&dw, "reviewed_by", row->reviewed_by);
+                jw_kv_i64(&dw, "expected_quantity", row->expected_quantity);
+                jw_kv_i64(&dw, "counted_quantity", row->counted_quantity);
+                jw_kv_str(&dw, "note", row->note);
+                jw_kv_str(&dw, "status", row->status);
+                jw_kv_i64(&dw, "created_at", row->created_at);
+                jw_kv_i64(&dw, "reviewed_at", row->reviewed_at);
+                jw_obj_end(&dw);
+            }
+            jw_arr_end(&dw);
+            write_result_json(resp, 200, 1, r.message, g_api_data_buf, &trace);
+            return;
+        }
+        if (c_strcmp(req->method, "POST") == 0) {
+            char product_id[68], quantity[32], note[204];
+            json_get_string(req->body, "product_id", product_id, sizeof product_id);
+            json_get_string(req->body, "quantity", quantity, sizeof quantity);
+            json_get_string(req->body, "note", note, sizeof note);
+            Result r = stock_request_create(&actor, product_id, quantity, note, &trace);
+            write_result_json(resp, r.http_status, r.ok, r.message, NULL, &trace);
+            return;
+        }
+    }
+
+    if (c_strcmp(req->path, "/api/inventory/adjustment-requests/review") == 0 &&
+        c_strcmp(req->method, "POST") == 0) {
+        char id[32], decision[12];
+        json_get_string(req->body, "request_id", id, sizeof id);
+        json_get_string(req->body, "decision", decision, sizeof decision);
+        Result r = stock_request_review(&actor, id, decision, &trace);
+        write_result_json(resp, r.http_status, r.ok, r.message, NULL, &trace);
+        return;
+    }
+
     /* Sales */
     if (c_strcmp(req->method, "POST") == 0 && c_strcmp(req->path, "/api/sales/draft") == 0) {
         char spec[1025], order_id[24];
@@ -811,6 +870,13 @@ void api_handle_request(const ApiRequest *req, ApiResponse *resp)
         if (slash && slash > rest && (size_t)(slash - rest) < sizeof uid) {
             c_memcpy(uid, rest, (size_t)(slash - rest));
             uid[slash - rest] = 0;
+            if (c_strcmp(req->method, "PATCH") == 0 && c_strcmp(slash, "/permissions") == 0) {
+                int64_t grants;
+                if (!json_get_i64(req->body, "grants", &grants)) grants = -1;
+                Result r = account_set_permissions(&actor, uid, grants, &trace);
+                write_result_json(resp, r.http_status, r.ok, r.message, NULL, &trace);
+                return;
+            }
             if (c_strcmp(req->method, "PATCH") == 0 && c_strcmp(slash, "/rename") == 0) {
                 char name[84];
                 json_get_string(req->body, "name", name, sizeof name);

@@ -1,5 +1,6 @@
+import { RefreshButton } from "../../components/RefreshButton";
 import { useCallback, useEffect, useState } from "react";
-import { Download, Filter, RefreshCw } from "lucide-react";
+import { Download, Filter } from "lucide-react";
 import {
   ResponsiveContainer,
   BarChart,
@@ -22,7 +23,7 @@ import { SkeletonTable } from "../../components/SkeletonTable";
 export function ReportsPage() {
   const { user } = useAuth();
   const { pushToast } = useToast();
-  const allowed = canViewReports(user?.role);
+  const allowed = canViewReports(user);
 
   const [report, setReport] = useState<ReportSummary | null>(null);
   const [fromDate, setFromDate] = useState("");
@@ -73,8 +74,8 @@ export function ReportsPage() {
   if (!allowed) {
     return (
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-8 text-center">
-        <h1 className="text-lg font-semibold text-[#F1F5F9]">Reports Restricted</h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
+        <h1 className="text-lg font-semibold text-ink">Reports Restricted</h1>
+        <p className="mt-1 text-sm text-muted">
           Reports require Admin or Manager permission.
         </p>
       </div>
@@ -85,27 +86,19 @@ export function ReportsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">
+          <h1 className="text-2xl font-bold tracking-tight text-ink">
             Inventory & Sales Reports
           </h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            Calculated in C (<code className="text-[#36C99A]">reports/reports.c</code>) with exact
-            integer-cent totals.
+          <p className="mt-1 text-sm text-muted">
+            Compare inventory value, completed sales, and stock movements.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={loadReport}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#263342] bg-[#151E29] px-3.5 py-2 text-xs font-medium text-[#F1F5F9]"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
+          <RefreshButton onRefresh={loadReport} />
           <button
             type="button"
             onClick={handleExportTxt}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#36C99A] px-4 py-2 text-xs font-semibold text-[#0B0F14] transition hover:brightness-110"
+            className="inline-flex items-center gap-2 rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
           >
             <Download className="h-3.5 w-3.5" />
             Export TXT Report
@@ -114,29 +107,29 @@ export function ReportsPage() {
       </div>
 
       {/* Date Filter */}
-      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-[#263342] bg-[#151E29] p-4">
+      <div className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-4">
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-[#94A3B8]">From Date</label>
+          <label className="mb-1 block text-[11px] font-medium text-muted">From Date</label>
           <input
             type="date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="rounded-xl border border-[#263342] bg-[#0B0F14] px-3 py-2 text-xs text-[#F1F5F9]"
+            className="rounded-xl border border-line bg-canvas px-3 py-2 text-xs text-ink"
           />
         </div>
         <div>
-          <label className="mb-1 block text-[11px] font-medium text-[#94A3B8]">To Date</label>
+          <label className="mb-1 block text-[11px] font-medium text-muted">To Date</label>
           <input
             type="date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="rounded-xl border border-[#263342] bg-[#0B0F14] px-3 py-2 text-xs text-[#F1F5F9]"
+            className="rounded-xl border border-line bg-canvas px-3 py-2 text-xs text-ink"
           />
         </div>
         <button
           type="button"
           onClick={loadReport}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#4B91FF] px-4 py-2 text-xs font-semibold text-white"
+          className="inline-flex items-center gap-1.5 rounded-xl bg-accent px-4 py-2 text-xs font-semibold text-white"
         >
           <Filter className="h-3.5 w-3.5" />
           Apply Filter
@@ -148,7 +141,7 @@ export function ReportsPage() {
               setFromDate("");
               setToDate("");
             }}
-            className="rounded-xl border border-[#263342] px-3 py-2 text-xs text-[#94A3B8]"
+            className="rounded-xl border border-line px-3 py-2 text-xs text-muted"
           >
             Clear
           </button>
@@ -162,39 +155,39 @@ export function ReportsPage() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-              <div className="text-xs text-[#94A3B8]">Stock Valuation</div>
-              <div className="mt-2 text-xl font-bold text-[#F1F5F9]">
+            <div className="rounded-2xl border border-line bg-surface p-5">
+              <div className="text-xs text-muted">Stock Valuation</div>
+              <div className="mt-2 text-xl font-bold text-ink">
                 {formatBdtFromCents(report.stock_value_cents)}
               </div>
-              <div className="mt-1 text-xs text-[#94A3B8]">
+              <div className="mt-1 text-xs text-muted">
                 {report.active_products} SKUs • {report.total_units.toLocaleString()} units
               </div>
             </div>
-            <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-              <div className="text-xs text-[#94A3B8]">Filtered Sales Revenue</div>
-              <div className="mt-2 text-xl font-bold text-[#36C99A]">
+            <div className="rounded-2xl border border-line bg-surface p-5">
+              <div className="text-xs text-muted">Filtered Sales Revenue</div>
+              <div className="mt-2 text-xl font-bold text-brand">
                 {formatBdtFromCents(report.filtered_sales_cents)}
               </div>
-              <div className="mt-1 text-xs text-[#94A3B8]">
+              <div className="mt-1 text-xs text-muted">
                 {report.filtered_orders} order(s) in range
               </div>
             </div>
-            <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-              <div className="text-xs text-[#94A3B8]">Order Status Breakdown</div>
-              <div className="mt-2 text-xl font-bold text-[#F1F5F9]">
+            <div className="rounded-2xl border border-line bg-surface p-5">
+              <div className="text-xs text-muted">Order Status Breakdown</div>
+              <div className="mt-2 text-xl font-bold text-ink">
                 {report.completed_orders} Completed
               </div>
-              <div className="mt-1 text-xs text-[#94A3B8]">
+              <div className="mt-1 text-xs text-muted">
                 {report.draft_orders} draft • {report.cancelled_orders} cancelled
               </div>
             </div>
-            <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-              <div className="text-xs text-[#94A3B8]">Movement Units (Filtered)</div>
-              <div className="mt-2 text-xl font-bold text-[#4B91FF]">
+            <div className="rounded-2xl border border-line bg-surface p-5">
+              <div className="text-xs text-muted">Movement Units (Filtered)</div>
+              <div className="mt-2 text-xl font-bold text-accent">
                 {report.filtered_movements} Events
               </div>
-              <div className="mt-1 text-xs text-[#94A3B8]">
+              <div className="mt-1 text-xs text-muted">
                 +{report.receipt_units} in • -{report.sale_units} sold • {report.adjustment_net_units >= 0 ? "+" : ""}
                 {report.adjustment_net_units} adj
               </div>
@@ -202,10 +195,10 @@ export function ReportsPage() {
           </div>
 
           <div className="grid gap-6 lg:grid-cols-2">
-            <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-              <h2 className="mb-4 text-sm font-semibold text-[#F1F5F9]">Category Breakdown</h2>
+            <div className="rounded-2xl border border-line bg-surface p-5">
+              <h2 className="mb-4 text-sm font-semibold text-ink">Category Breakdown</h2>
               {report.categories.length === 0 ? (
-                <p className="text-xs text-[#94A3B8]">No categories found.</p>
+                <p className="text-xs text-muted">No categories found.</p>
               ) : (
                 <div className="h-64 w-full">
                   <ResponsiveContainer width="100%" height="100%">
@@ -216,41 +209,41 @@ export function ReportsPage() {
                         valueBdt: Math.round(c.value_cents / 100),
                       }))}
                     >
-                      <CartesianGrid stroke="#263342" strokeDasharray="3 3" vertical={false} />
-                      <XAxis dataKey="category" stroke="#94A3B8" fontSize={12} />
-                      <YAxis stroke="#94A3B8" fontSize={12} />
+                      <CartesianGrid stroke="#d9e0e2" strokeDasharray="3 3" vertical={false} />
+                      <XAxis dataKey="category" stroke="#526168" fontSize={12} />
+                      <YAxis stroke="#526168" fontSize={12} />
                       <Tooltip
                         contentStyle={{
-                          backgroundColor: "#101720",
-                          borderColor: "#263342",
+                          backgroundColor: "#ffffff",
+                          borderColor: "#d9e0e2",
                           borderRadius: "12px",
-                          color: "#F1F5F9",
+                          color: "#202d34",
                           fontSize: "12px",
                         }}
                       />
-                      <Bar dataKey="units" name="Units" fill="#4B91FF" radius={[6, 6, 0, 0]} />
+                      <Bar dataKey="units" name="Units" fill="#27617a" isAnimationActive={false} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
               )}
             </div>
 
-            <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-              <h2 className="mb-4 text-sm font-semibold text-[#F1F5F9]">
+            <div className="rounded-2xl border border-line bg-surface p-5">
+              <h2 className="mb-4 text-sm font-semibold text-ink">
                 Low Stock Products (&lt; 5 Units)
               </h2>
               {report.low_stock.length === 0 ? (
-                <p className="text-xs text-[#94A3B8]">No low-stock products detected.</p>
+                <p className="text-xs text-muted">No low-stock products detected.</p>
               ) : (
                 <div className="space-y-2.5">
                   {report.low_stock.map((p) => (
                     <div
                       key={p.id}
-                      className="flex items-center justify-between rounded-xl border border-[#263342] bg-[#0B0F14] px-4 py-2.5 text-xs"
+                      className="flex items-center justify-between rounded-xl border border-line bg-canvas px-4 py-2.5 text-xs"
                     >
                       <div>
-                        <span className="font-mono text-[#4B91FF]">{p.id}</span>{" "}
-                        <span className="font-medium text-[#F1F5F9]">{p.name}</span>
+                        <span className="font-mono text-accent">{p.id}</span>{" "}
+                        <span className="font-medium text-ink">{p.name}</span>
                       </div>
                       <Badge tone="amber">{p.quantity} units</Badge>
                     </div>

@@ -2,6 +2,7 @@
 node_modules/
 frontend/dist/
 cloudflare/.wrangler/
+*.tsbuildinfo
 terminal/stockroom.exe
 terminal/*.exe
 *.exe
@@ -15,11 +16,11 @@ tests/integration/*.exe
 
 # Environment & secrets
 .env
-.env.local
+.env.*
+!.env.example
 .dev.vars
-frontend/.env
-frontend/.env.local
-cloudflare/.dev.vars
+.dev.vars.*
+!.dev.vars.example
 
 # Generated reports or local logs
 *.txt

@@ -1,23 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Package,
-  AlertTriangle,
-  TrendingUp,
-  Boxes,
-  PlusSquare,
-  ShoppingCart,
-  RefreshCw,
-} from "lucide-react";
-import {
-  ResponsiveContainer,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  CartesianGrid,
-} from "recharts";
 import { apiClient } from "../services/apiClient";
 import { useAuth } from "../hooks/useAuth";
 import { useRealtimeSync } from "../hooks/useRealtimeSync";
@@ -25,8 +7,10 @@ import { canRecordSales, canViewReports } from "../utils/permissions";
 import { formatBdtFromCents, formatTimestamp } from "../utils/format";
 import type { Order, Product, ReportSummary, StockMovement } from "../types/stockroom";
 import { Badge } from "../components/Badge";
-import { SkeletonTable } from "../components/SkeletonTable";
+import { DashboardSkeleton } from "../components/DashboardSkeleton";
 import { ErrorState } from "../components/ErrorState";
+import { InventoryCategoryChart } from "../components/InventoryCategoryChart";
+import { RefreshButton } from "../components/RefreshButton";
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -44,7 +28,7 @@ export function DashboardPage() {
       apiClient.get<Order[]>("/api/orders"),
       apiClient.get<StockMovement[]>("/api/stock-history"),
     ];
-    const showRep = canViewReports(user?.role);
+    const showRep = canViewReports(user);
     if (showRep) reqs.push(apiClient.get<ReportSummary>("/api/reports"));
 
     try {
@@ -82,6 +66,7 @@ export function DashboardPage() {
     ? report.total_units
     : products.reduce((sum, p) => sum + p.quantity, 0);
   const lowStockList = products.filter((p) => p.low_stock);
+  const outOfStockCount = products.filter((p) => p.quantity === 0).length;
   const stockValueCents = report
     ? report.stock_value_cents
     : products.reduce((sum, p) => sum + p.quantity * p.price_cents, 0);
@@ -89,206 +74,104 @@ export function DashboardPage() {
     ? report.completed_sales_cents
     : orders.filter((o) => o.status === "completed").reduce((s, o) => s + o.total_cents, 0);
 
-  const categoryChartData = (() => {
-    if (report?.categories?.length) {
-      return report.categories.map((c) => ({
-        category: c.category,
-        units: c.units,
-        valueBdt: Math.round(c.value_cents / 100),
-      }));
+  const categoryTotals = (() => {
+    const entries = report?.categories?.length
+      ? report.categories.map((row) => ({ category: row.category, units: row.units, valueCents: row.value_cents }))
+      : products.map((product) => ({ category: product.category, units: product.quantity, valueCents: product.quantity * product.price_cents }));
+
+    const totals = new Map<string, (typeof entries)[number]>();
+    for (const entry of entries) {
+      const name = entry.category.trim().replace(/\s+/g, " ") || "Uncategorized";
+      const key = name.toLowerCase();
+      const total = totals.get(key);
+      if (total) {
+        total.units += entry.units;
+        total.valueCents += entry.valueCents;
+      } else {
+        totals.set(key, { ...entry, category: name });
+      }
     }
-    const map = new Map<string, { units: number; valueCents: number }>();
-    for (const p of products) {
-      const cur = map.get(p.category) ?? { units: 0, valueCents: 0 };
-      cur.units += p.quantity;
-      cur.valueCents += p.quantity * p.price_cents;
-      map.set(p.category, cur);
-    }
-    return Array.from(map.entries()).map(([category, v]) => ({
-      category,
-      units: v.units,
-      valueBdt: Math.round(v.valueCents / 100),
-    }));
+    return Array.from(totals.values());
   })();
 
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-2xl border border-[#263342] bg-[#151E29]" />
-          ))}
-        </div>
-        <SkeletonTable rows={5} cols={4} />
-      </div>
-    );
-  }
+  if (loading) return <DashboardSkeleton />;
 
   if (error) return <ErrorState message={error} onRetry={loadData} />;
 
+
+  const dateLabel = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long", day: "numeric", month: "long",
+  }).format(new Date());
+  const completedOrders = report?.completed_orders ?? orders.filter((order) => order.status === "completed").length;
+  const metrics = [
+    { label: "Active products", value: products.length.toLocaleString(), detail: `${totalUnits.toLocaleString()} units on hand` },
+    { label: "Inventory value", value: formatBdtFromCents(stockValueCents) },
+    { label: canViewReports(user) ? "Completed sales" : "My completed sales", value: formatBdtFromCents(completedSalesCents), detail: `${completedOrders.toLocaleString()} completed ${completedOrders === 1 ? "order" : "orders"}` },
+    { label: "Below stock threshold", value: lowStockList.length.toLocaleString(), detail: `${outOfStockCount.toLocaleString()} out of stock` },
+  ];
+  const productNames = new Map(products.map((product) => [product.id, product.name]));
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-4">
+      <header className="overview-header">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">Operations Dashboard</h1>
-          <p className="mt-1 text-sm text-[#94A3B8]">
-            Live inventory, sales, and movement telemetry powered by C11/WASM & Supabase PostgreSQL.
-          </p>
+          <h1 id="dashboard-title">Operations overview</h1>
+          <p className="mt-1 text-sm text-muted">{dateLabel}</p>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={loadData}
-            className="inline-flex items-center gap-2 rounded-xl border border-[#263342] bg-[#151E29] px-3.5 py-2 text-xs font-medium text-[#F1F5F9] transition hover:border-[#4B91FF]/50"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
-          </button>
-          <Link
-            to="/products/add"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#36C99A] px-4 py-2 text-xs font-semibold text-[#0B0F14] transition hover:brightness-110"
-          >
-            <PlusSquare className="h-3.5 w-3.5" />
-            Add Product
-          </Link>
-          {canRecordSales(user?.role) && (
-            <Link
-              to="/sales"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#4B91FF] px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
-            >
-              <ShoppingCart className="h-3.5 w-3.5" />
-              New Sale
-            </Link>
-          )}
+        <div className="overview-actions">
+          <RefreshButton onRefresh={loadData} />
+          {canRecordSales(user) && <Link to="/sales" className="action-button action-primary">New sale</Link>}
         </div>
-      </div>
+      </header>
 
-      {/* KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>Active Products</span>
-            <Package className="h-4 w-4 text-[#36C99A]" />
+      <dl className="stock-summary" aria-label="Stock and sales totals">
+        {metrics.map(({ label, value, detail }) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className="summary-number">{value}</dd>
+            {detail && <dd className="summary-detail">{detail}</dd>}
           </div>
-          <div className="mt-3 text-2xl font-bold text-[#F1F5F9]">{products.length}</div>
-          <div className="mt-1 text-xs text-[#94A3B8]">{totalUnits.toLocaleString()} total units</div>
-        </div>
+        ))}
+      </dl>
 
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>Inventory Valuation</span>
-            <Boxes className="h-4 w-4 text-[#4B91FF]" />
-          </div>
-          <div className="mt-3 text-2xl font-bold text-[#F1F5F9]">
-            {formatBdtFromCents(stockValueCents)}
-          </div>
-          <div className="mt-1 text-xs text-[#94A3B8]">Calculated in integer cents</div>
-        </div>
+      <InventoryCategoryChart categories={categoryTotals} />
 
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>{canViewReports(user?.role) ? "Total Completed Sales" : "My Completed Sales"}</span>
-            <TrendingUp className="h-4 w-4 text-[#36C99A]" />
+      <section className="data-register" aria-labelledby="replenishment-heading">
+        <div className="register-header flex-wrap items-center">
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h2 id="replenishment-heading">Replenishment</h2>
+            <p className="text-sm text-muted">
+              {products.length === 0 ? "No products to track." : lowStockList.length === 0 ? "All products meet the minimum quantity." : `${lowStockList.length} below the stock threshold`}
+            </p>
           </div>
-          <div className="mt-3 text-2xl font-bold text-[#F1F5F9]">
-            {formatBdtFromCents(completedSalesCents)}
-          </div>
-          <div className="mt-1 text-xs text-[#94A3B8]">
-            {orders.filter((o) => o.status === "completed").length} completed order(s)
-          </div>
+          <Link to="/inventory" className="text-accent hover:underline">Manage stock</Link>
         </div>
-
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-          <div className="flex items-center justify-between text-xs font-medium text-[#94A3B8]">
-            <span>Low Stock Alerts (&lt;5)</span>
-            <AlertTriangle className="h-4 w-4 text-amber-400" />
-          </div>
-          <div className="mt-3 text-2xl font-bold text-amber-300">{lowStockList.length}</div>
-          <div className="mt-1 text-xs text-[#94A3B8]">Items needing replenishment</div>
-        </div>
-      </div>
-
-      {/* Charts + Low Stock */}
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5 lg:col-span-2">
-          <div className="mb-4 flex items-center justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-[#F1F5F9]">Stock Value by Category (BDT)</h2>
-              <p className="text-xs text-[#94A3B8]">Live distribution across active inventory</p>
-            </div>
-          </div>
-          {categoryChartData.length === 0 ? (
-            <div className="flex h-64 items-center justify-center text-xs text-[#94A3B8]">
-              Add products to visualize category stock valuation.
-            </div>
-          ) : (
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={categoryChartData}>
-                  <CartesianGrid stroke="#263342" strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="category" stroke="#94A3B8" fontSize={12} />
-                  <YAxis stroke="#94A3B8" fontSize={12} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "#101720",
-                      borderColor: "#263342",
-                      borderRadius: "12px",
-                      color: "#F1F5F9",
-                      fontSize: "12px",
-                    }}
-                  />
-                  <Bar dataKey="valueBdt" name="Value (BDT)" fill="#36C99A" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          )}
-        </div>
-
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#F1F5F9]">Low Stock Queue</h2>
-            <Link to="/inventory" className="text-xs text-[#4B91FF] hover:underline">
-              Replenish
-            </Link>
-          </div>
-          {lowStockList.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-[#263342] p-6 text-center text-xs text-[#94A3B8]">
-              All active products are healthy (&ge; 5 units).
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {lowStockList.slice(0, 6).map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between rounded-xl border border-[#263342] bg-[#0B0F14]/70 px-3.5 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate text-xs font-medium text-[#F1F5F9]">{p.name}</div>
-                    <div className="font-mono text-[11px] text-[#94A3B8]">{p.id}</div>
-                  </div>
-                  <Badge tone="amber">{p.quantity} left</Badge>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
-      </div>
+        {lowStockList.length > 0 && (
+          <ul className="grid gap-x-5 px-4 py-1 sm:grid-cols-2 xl:grid-cols-3">
+            {lowStockList.slice().sort((a, b) => a.quantity - b.quantity).slice(0, 6).map((product) => (
+              <li key={product.id} className="flex min-w-0 items-center justify-between gap-3 border-b border-line py-2 last:border-b-0">
+                <span className="min-w-0 truncate text-sm font-semibold" title={product.name}>{product.name}</span>
+                <span className="stock-warning">{product.quantity === 0 ? "Out of stock" : `${product.quantity} left`}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {/* Recent Stock Movements */}
-      <div className="rounded-2xl border border-[#263342] bg-[#151E29]">
-        <div className="flex items-center justify-between border-b border-[#263342] px-5 py-4">
-          <h2 className="text-sm font-semibold text-[#F1F5F9]">Recent Stock Movements</h2>
-          <Link to="/stock-history" className="text-xs text-[#4B91FF] hover:underline">
-            View Full History
+      <div className="data-register">
+        <div className="register-header items-center">
+          <h2>Recent stock movements</h2>
+          <Link to="/stock-history" className="text-xs text-accent hover:underline">
+            View history
           </Link>
         </div>
         {movements.length === 0 ? (
-          <div className="p-8 text-center text-xs text-[#94A3B8]">No stock movements yet.</div>
+          <div className="p-8 text-center text-xs text-muted">No stock movements yet.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="border-b border-[#263342] text-[#94A3B8]">
+              <thead className="border-b border-line text-muted">
                 <tr>
                   <th className="px-5 py-3 font-medium">ID</th>
                   <th className="px-5 py-3 font-medium">Product</th>
@@ -299,11 +182,11 @@ export function DashboardPage() {
                   <th className="px-5 py-3 font-medium">Time</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#263342]">
+              <tbody className="divide-y divide-line">
                 {movements.slice(0, 6).map((m) => (
-                  <tr key={m.id} className="hover:bg-[#0B0F14]/40">
-                    <td className="px-5 py-3 font-mono text-[#94A3B8]">{m.id}</td>
-                    <td className="px-5 py-3 font-mono text-[#F1F5F9]">{m.product_id}</td>
+                  <tr key={m.id} className="hover:bg-canvas/40">
+                    <td className="px-5 py-3 font-mono text-muted">{m.id}</td>
+                    <td className="px-5 py-3 font-medium text-ink">{productNames.get(m.product_id) ?? m.product_id}</td>
                     <td className="px-5 py-3">
                       <Badge
                         tone={
@@ -315,14 +198,14 @@ export function DashboardPage() {
                     </td>
                     <td
                       className={`px-5 py-3 font-mono font-semibold ${
-                        m.delta >= 0 ? "text-[#36C99A]" : "text-rose-400"
+                        m.delta >= 0 ? "text-emerald-700" : "text-rose-700"
                       }`}
                     >
                       {m.delta >= 0 ? `+${m.delta}` : m.delta}
                     </td>
-                    <td className="px-5 py-3 font-mono text-[#F1F5F9]">{m.after_quantity}</td>
-                    <td className="px-5 py-3 text-[#94A3B8]">{m.note}</td>
-                    <td className="px-5 py-3 text-[#94A3B8]">{formatTimestamp(m.created_at)}</td>
+                    <td className="px-5 py-3 font-mono text-ink">{m.after_quantity}</td>
+                    <td className="px-5 py-3 text-muted">{m.note}</td>
+                    <td className="px-5 py-3 text-muted">{formatTimestamp(m.created_at)}</td>
                   </tr>
                 ))}
               </tbody>

@@ -1,0 +1,7 @@
+{
+  "name": "stockroom",
+  "private": true,
+  "scripts": {
+    "dev": "node scripts/run-local-dev.mjs"
+  }
+}

@@ -8,6 +8,8 @@
 #include "backend/core/registration/accept_invitation.h"
 #include "backend/core/accounts/manage_accounts.h"
 #include "backend/core/products/add_product.h"
+#include "backend/core/accounts/permissions.h"
+#include "backend/database/repository.h"
 #include "backend/core/products/view_products.h"
 #include "backend/core/products/edit_product.h"
 #include "backend/core/products/delete_product.h"
@@ -107,12 +109,31 @@ int main(void)
     /* 4. Product CRUD & Inventory */
     Product p;
     r = product_add(&staff, "SKU-1", "Thermal Printer", "Hardware", "250.00", "3", &p, &trace);
+    assert(!r.ok && r.http_status == 403);
+    r = product_add(&manager, "SKU-1", "Thermal Printer", "Hardware", "250.00", "3", &p, &trace);
+    assert(!r.ok && r.http_status == 403);
+    r = account_set_permissions(&admin, manager.user_id, PERM_PRODUCT_WRITE | PERM_ADJUST_STOCK, &trace);
+    assert(r.ok);
+    r = account_set_permissions(&manager, staff.user_id, PERM_RECEIVE_STOCK, &trace);
+    assert(!r.ok && r.http_status == 403);
+    r = account_set_permissions(&admin, staff.user_id, PERM_DELETE_PRODUCT, &trace);
+    assert(!r.ok);
+    int found = 0;
+    assert(repo_user_find_by_id(manager.user_id, &mgr_u, &found) && found);
+    manager.permission_grants = mgr_u.permission_grants;
+    r = product_add(&manager, "SKU-1", "Thermal Printer", "Hardware", "250.00", "3", &p, &trace);
     assert(r.ok == 1 && p.price_cents == 25000 && p.quantity == 3);
     /* Duplicate product ID rejected */
-    r = product_add(&staff, "SKU-1", "Dup", "Hardware", "10.00", "1", &p, &trace);
+    r = product_add(&manager, "SKU-1", "Dup", "Hardware", "10.00", "1", &p, &trace);
     assert(r.ok == 0 && r.http_status == 409);
 
     int64_t after_q = 0;
+    r = inventory_receive_stock(&staff, "SKU-1", "7", "Restock", &after_q, &trace);
+    assert(!r.ok && r.http_status == 403);
+    r = account_set_permissions(&admin, staff.user_id, PERM_RECEIVE_STOCK, &trace);
+    assert(r.ok);
+    assert(repo_user_find_by_id(staff.user_id, &staff_u, &found) && found);
+    staff.permission_grants = staff_u.permission_grants;
     r = inventory_receive_stock(&staff, "SKU-1", "7", "Restock", &after_q, &trace);
     assert(r.ok == 1 && after_q == 10);
 
@@ -129,9 +150,11 @@ int main(void)
     /* 5. Sales & Role Restrictions */
     char oid[24];
     int64_t total_c = 0;
-    /* Manager blocked from sales */
+    /* Manager can create and cancel a draft without changing stock. */
     r = sale_create_draft(&manager, "SKU-1:1", oid, sizeof oid, &total_c, &trace);
-    assert(r.ok == 0 && r.http_status == 403);
+    assert(r.ok);
+    r = sale_cancel(&manager, oid, &trace);
+    assert(r.ok);
 
     /* Insufficient stock rejected */
     r = sale_create_draft(&staff, "SKU-1:99", oid, sizeof oid, &total_c, &trace);
@@ -154,6 +177,8 @@ int main(void)
 
     /* Cannot delete product with non-zero stock */
     r = product_delete(&manager, "SKU-1", &trace);
+    assert(r.ok == 0 && r.http_status == 403);
+    r = product_delete(&admin, "SKU-1", &trace);
     assert(r.ok == 0 && r.http_status == 409);
 
     /* 6. Reports (Admin/Manager only) */

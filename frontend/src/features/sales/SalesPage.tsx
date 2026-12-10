@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { ShoppingCart, Plus, Trash2, CheckCircle2, XCircle, Receipt } from "lucide-react";
+import { ShoppingCart, Plus, Trash2, CheckCircle2, XCircle, Receipt, Search } from "lucide-react";
 import { apiClient } from "../../services/apiClient";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../hooks/useToast";
@@ -17,9 +17,10 @@ interface CartLine {
 export function SalesPage() {
   const { user } = useAuth();
   const { pushToast } = useToast();
-  const allowed = canRecordSales(user?.role);
+  const allowed = canRecordSales(user);
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [search, setSearch] = useState("");
   const [cart, setCart] = useState<CartLine[]>([]);
   const [draftOrder, setDraftOrder] = useState<{ order_id: string; total_cents: number } | null>(
     null
@@ -42,10 +43,9 @@ export function SalesPage() {
   if (!allowed) {
     return (
       <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-8 text-center">
-        <h1 className="text-lg font-semibold text-[#F1F5F9]">Sales Restricted</h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
-          Per STOCKROOM role rules, Manager accounts cannot record sales. Only Admin and Staff may
-          create or complete sales orders.
+        <h1 className="text-lg font-semibold text-ink">Sales Restricted</h1>
+        <p className="mt-1 text-sm text-muted">
+          Your account does not have permission to record sales.
         </p>
       </div>
     );
@@ -135,47 +135,57 @@ export function SalesPage() {
     }
   };
 
+  const query = search.trim().toLowerCase();
+  const visibleProducts = products.filter((product) =>
+    [product.name, product.id, product.category].some((value) => value.toLowerCase().includes(query)),
+  );
+
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#F1F5F9]">Sales Point of Sale</h1>
-        <p className="mt-1 text-sm text-[#94A3B8]">
-          Build a draft order (up to 20 SKUs), then complete atomically in C & PostgreSQL.
+        <h1 className="text-2xl font-bold tracking-tight text-ink">Point of sale</h1>
+        <p className="mt-1 text-sm text-muted">
+          Add up to 20 products, review the draft, and complete the sale.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-5">
         {/* Product Selector */}
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] lg:col-span-3">
-          <div className="border-b border-[#263342] px-5 py-4">
-            <h2 className="text-sm font-semibold text-[#F1F5F9]">Available In-Stock Products</h2>
+        <div className="rounded-2xl border border-line bg-surface lg:col-span-3">
+          <div className="space-y-3 border-b border-line px-5 py-4">
+            <h2 className="text-base font-extrabold text-ink">Available products</h2>
+            <label className="relative block">
+              <span className="sr-only">Search available products</span>
+              <Search size={16} className="pointer-events-none absolute left-3 top-3.5 text-muted" />
+              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search products or SKUs" className="w-full rounded-lg border border-line bg-canvas py-2 pl-9 pr-3 text-sm" />
+            </label>
           </div>
-          {products.length === 0 ? (
-            <div className="p-8 text-center text-xs text-[#94A3B8]">
-              No in-stock products available for sale. Receive stock first.
+          {visibleProducts.length === 0 ? (
+            <div className="p-8 text-center text-xs text-muted">
+              {products.length ? "No products match your search." : "Receive stock to make products available for sale."}
             </div>
           ) : (
-            <div className="divide-y divide-[#263342]">
-              {products.map((p) => (
+            <div className="divide-y divide-line">
+              {visibleProducts.map((p) => (
                 <div
                   key={p.id}
-                  className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-[#0B0F14]/40"
+                  className="flex items-center justify-between gap-4 px-5 py-3.5 hover:bg-canvas/40"
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-mono text-xs font-semibold text-[#4B91FF]">{p.id}</span>
-                      <span className="truncate text-sm font-medium text-[#F1F5F9]">{p.name}</span>
+                      <span className="font-mono text-xs font-semibold text-accent">{p.id}</span>
+                      <span className="truncate text-sm font-medium text-ink">{p.name}</span>
                     </div>
-                    <div className="mt-0.5 text-xs text-[#94A3B8]">
+                    <div className="mt-0.5 text-xs text-muted">
                       {p.category} • {formatBdtFromCents(p.price_cents)} •{" "}
-                      <span className="text-[#36C99A]">{p.quantity} in stock</span>
+                      <span className="text-brand">{p.quantity} in stock</span>
                     </div>
                   </div>
                   <button
                     type="button"
                     disabled={Boolean(draftOrder)}
                     onClick={() => addToCart(p)}
-                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-[#263342] bg-[#0B0F14] px-3 py-1.5 text-xs font-medium text-[#F1F5F9] transition hover:border-[#36C99A]/50 hover:text-[#36C99A] disabled:opacity-40"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-canvas px-3 py-1.5 text-xs font-medium text-ink transition hover:border-brand/50 hover:text-brand disabled:opacity-40"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     Add
@@ -187,12 +197,12 @@ export function SalesPage() {
         </div>
 
         {/* Cart & Draft Panel */}
-        <div className="rounded-2xl border border-[#263342] bg-[#151E29] p-5 lg:col-span-2 flex flex-col justify-between space-y-5">
+        <div className="flex flex-col justify-between space-y-5 rounded-2xl border border-line bg-surface p-5 lg:sticky lg:top-22 lg:col-span-2 lg:self-start">
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <ShoppingCart className="h-4 w-4 text-[#36C99A]" />
-                <h2 className="text-sm font-semibold text-[#F1F5F9]">Current Sale Order</h2>
+                <ShoppingCart className="h-4 w-4 text-brand" />
+                <h2 className="text-base font-extrabold text-ink">Current order</h2>
               </div>
               <Badge tone={draftOrder ? "amber" : "blue"}>
                 {draftOrder ? `Draft ${draftOrder.order_id}` : `${cart.length} line(s)`}
@@ -200,7 +210,7 @@ export function SalesPage() {
             </div>
 
             {cart.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#263342] p-8 text-center text-xs text-[#94A3B8]">
+              <div className="rounded-xl border border-dashed border-line p-8 text-center text-xs text-muted">
                 Select products from the catalog to build a draft sale.
               </div>
             ) : (
@@ -208,30 +218,32 @@ export function SalesPage() {
                 {cart.map((line) => (
                   <div
                     key={line.product.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-[#263342] bg-[#0B0F14] p-3"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-line bg-canvas p-3"
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-xs font-medium text-[#F1F5F9]">
+                      <div className="truncate text-xs font-medium text-ink">
                         {line.product.name}
                       </div>
-                      <div className="font-mono text-[11px] text-[#94A3B8]">
+                      <div className="font-mono text-[11px] text-muted">
                         {formatBdtFromCents(line.product.price_cents)} × {line.quantity}
                       </div>
                     </div>
                     <input
                       type="number"
+                      aria-label={`Quantity for ${line.product.name}`}
                       min={1}
                       max={line.product.quantity}
                       disabled={Boolean(draftOrder)}
                       value={line.quantity}
                       onChange={(e) => updateQty(line.product.id, Number(e.target.value) || 1)}
-                      className="w-16 rounded-lg border border-[#263342] bg-[#151E29] px-2 py-1 text-center font-mono text-xs text-[#F1F5F9] outline-none"
+                      className="w-16 rounded-lg border border-line bg-surface px-2 py-1 text-center font-mono text-xs text-ink outline-none"
                     />
                     <button
                       type="button"
+                      aria-label={`Remove ${line.product.name} from order`}
                       disabled={Boolean(draftOrder)}
                       onClick={() => removeFromCart(line.product.id)}
-                      className="rounded-lg p-1.5 text-[#94A3B8] hover:text-rose-400 disabled:opacity-40"
+                      className="rounded-lg p-1.5 text-muted hover:text-rose-700 disabled:opacity-40"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -241,10 +253,10 @@ export function SalesPage() {
             )}
           </div>
 
-          <div className="space-y-3 border-t border-[#263342] pt-4">
+          <div className="space-y-3 border-t border-line pt-4">
             <div className="flex items-center justify-between text-sm">
-              <span className="text-[#94A3B8]">Order Total</span>
-              <span className="font-mono text-lg font-bold text-[#36C99A]">
+              <span className="text-muted">Order Total</span>
+              <span className="font-mono text-lg font-bold text-brand">
                 {formatBdtFromCents(draftOrder ? draftOrder.total_cents : cartTotalCents)}
               </span>
             </div>
@@ -254,7 +266,7 @@ export function SalesPage() {
                 type="button"
                 disabled={busy || cart.length === 0}
                 onClick={handleCreateDraft}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#4B91FF] px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
               >
                 <Receipt className="h-4 w-4" />
                 {busy ? "Creating Draft..." : "Create Draft Order"}
@@ -265,7 +277,7 @@ export function SalesPage() {
                   type="button"
                   disabled={busy}
                   onClick={handleCancelDraft}
-                  className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs font-semibold text-rose-300 transition hover:bg-rose-500/20 disabled:opacity-50"
+                  className="flex items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-500/20 disabled:opacity-50"
                 >
                   <XCircle className="h-4 w-4" />
                   Cancel Draft
@@ -274,7 +286,7 @@ export function SalesPage() {
                   type="button"
                   disabled={busy}
                   onClick={handleCompleteDraft}
-                  className="flex items-center justify-center gap-1.5 rounded-xl bg-[#36C99A] px-3 py-2.5 text-xs font-semibold text-[#0B0F14] transition hover:brightness-110 disabled:opacity-50"
+                  className="flex items-center justify-center gap-1.5 rounded-xl bg-brand px-3 py-2.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
                 >
                   <CheckCircle2 className="h-4 w-4" />
                   Complete Sale

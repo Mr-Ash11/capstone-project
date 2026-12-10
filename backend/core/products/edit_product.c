@@ -1,3 +1,4 @@
+#include "backend/core/accounts/permissions.h"
 /*
  * MODULE: EDIT PRODUCT IMPLEMENTATION
  *
@@ -24,6 +25,10 @@ Result product_update(const AuthSession *actor, const char *id, const char *name
     if (!actor || !actor->user_id[0]) {
         trace_finish(trace, 0, "Authentication required.");
         return result_fail_code(401, "Authentication required.");
+    }
+    if (!account_has_permission(actor, PERM_PRODUCT_WRITE)) {
+        trace_finish(trace, 0, "Product editing permission required.");
+        return result_fail_code(403, "Product editing permission required.");
     }
 
     if (!id || !id[0] || !repo_product_find_by_id(id, &current, &found)) {

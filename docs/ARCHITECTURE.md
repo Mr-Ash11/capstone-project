@@ -57,11 +57,25 @@ Cloudflare Workers use asynchronous `fetch()` calls, while standard C functions 
 |---|---|---|
 | Password Hashing | PBKDF2-HMAC-SHA256 (10,000 iterations, 16-byte CSPRNG salt, constant-time compare) | `backend/core/common/sha256.c`, `hash.c` |
 | Session Auth | HMAC-SHA256 signed token verified in C + `HttpOnly; SameSite` cookie + live `token_version` & `status` check | `backend/core/authentication/session.c`, `api_router.c` |
-| Authorization (RBAC) | Role checks enforced inside C backend modules (`admin`, `manager`, `staff`) | Every `backend/core/*` module |
+| Authorization (RBAC) | Shared C capability checks with role-specific optional grants. Active sessions read grants from the database. | `backend/core/accounts/permissions.c`, `backend/api/api_router.c`, `terminal/src/main.c` |
 | Recovery Protection | 3 wrong logins required; 3 wrong security answers trigger 15-minute lock; stateless hashed recovery token (`600s` TTL) | `backend/core/authentication/forgot_password.c` |
 | SQL Injection Defense | PostgREST URL-encoded filters + parameterized PL/pgSQL RPCs (`rpc_*`) | `backend/database/repository.c`, `002_rpc_transactions.sql` |
 | Secret Isolation | `SUPABASE_SERVICE_ROLE_KEY` & `AUTH_SECRET` never shipped to browser; RLS enabled on all tables | `003_rls_and_realtime.sql`, `.env.example` |
 | Endpoint Rate Limiting | Sliding window limit (30 req/min/IP) on auth/recovery endpoints in Worker transport | `cloudflare/worker/index.ts` |
+
+| Operation | Admin | Manager | Staff |
+|---|---|---|---|
+| Edit product catalog | Add, edit, and delete | Add and edit by grant | View |
+| Record stock receipts | Allowed | Allowed | By grant |
+| Apply or review stock adjustments | Allowed | By grant | Request adjustment |
+| Sales and drafts | All orders | All orders | Own orders |
+| Stock movement history | All movements; edit notes | All movements; edit notes | Own movements |
+| Operational reports | Allowed | Allowed | Own sales and movements through dashboard/history |
+| Account roles and optional grants | Manage | Own profile | Own profile |
+
+Stock adjustment requests record the system count at submission. Approval locks the request and the product before comparing and applying the new count. A changed count requires rejection and a new request. This workflow and its C entry points are shared by the Worker and native terminal.
+
+The native terminal has a service-role database credential by design and must run on a trusted workstation. Staff using their own devices should access Stockroom through the Worker.
 
 ---
 
